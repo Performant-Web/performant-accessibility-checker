@@ -26,9 +26,10 @@ final class Status {
 	 *
 	 * `figures` is the part of a running line the script changes in place; `stopped` asks for Resume and Cancel.
 	 *
+	 * @param array<string,mixed>|null $numbers The figures from numbers(), when the caller already has them.
 	 * @return array{colour:string,text:string,fix:?string,figures?:string,phase?:string,stopped?:bool}
 	 */
-	public static function line(): array {
+	public static function line( ?array $numbers = null ): array {
 		$state = State::get();
 
 		if ( get_site_option( Lifecycle::CLEANED_OPTION ) ) {
@@ -55,7 +56,7 @@ final class Status {
 			);
 		}
 		if ( $last ) {
-			return self::last_scan( (int) $state['last']['finished'] );
+			return self::last_scan( (int) $state['last']['finished'], $numbers ?? self::numbers() );
 		}
 		return self::make( 'grey', __( 'Nothing scanned yet. Scan site opens each public page in this browser and checks it with axe-core. It contacts only this site. Keep this tab open while it runs.', 'performant-accessibility-checker' ) );
 	}
@@ -116,17 +117,51 @@ final class Status {
 	}
 
 	/**
-	 * The green line, worked out from the pages table on every load.
+	 * The figures behind the green line, the diagnostics block and WP-CLI `status`: one aggregate query on the pages table.
 	 *
-	 * @param int $finished Unix time the last scan ended.
+	 * `rows` and `by_status` (a count for every scan_status) come from the same query.
+	 *
+	 * @return array{scanned:int,issues:int,pages:int,reviews:int,unscanned:int,finished:int,phase:string,scope:string,rows:int,by_status:array<string,int>}
+	 */
+	public static function numbers(): array {
+		global $wpdb;
+		$table    = Lifecycle::table( 'pages' );
+		$statuses = array( 'ok', 'timeout', 'http', 'redirect', 'failed', 'new' );
+		$select   = array();
+		foreach ( $statuses as $status ) {
+			$select[] = "COALESCE(SUM(scan_status = '{$status}'),0) AS s_{$status}";
+		}
+		$columns = implode( ', ', $select );
+		$sums    = $wpdb->get_row( "SELECT COUNT(*) AS n, COALESCE(SUM(issues),0) AS issues, COALESCE(SUM(reviews),0) AS reviews, COALESCE(SUM(issues > 0),0) AS pages, {$columns} FROM {$table}", ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Our table; one aggregate.
+		$sums    = is_array( $sums ) ? array_map( 'intval', $sums ) : array();
+		$by      = array();
+		foreach ( $statuses as $status ) {
+			$by[ $status ] = $sums[ 's_' . $status ] ?? 0;
+		}
+		$state = State::get();
+		return array(
+			'scanned'   => $by['ok'],
+			'issues'    => $sums['issues'] ?? 0,
+			'pages'     => $sums['pages'] ?? 0,
+			'reviews'   => $sums['reviews'] ?? 0,
+			'unscanned' => $by['timeout'] + $by['http'] + $by['redirect'] + $by['failed'],
+			'finished'  => (int) ( $state['last']['finished'] ?? 0 ),
+			'phase'     => (string) ( $state['phase'] ?? '' ),
+			'scope'     => (string) ( $state['scope'] ?? '' ),
+			'rows'      => $sums['n'] ?? 0,
+			'by_status' => $by,
+		);
+	}
+
+	/**
+	 * The green line.
+	 *
+	 * @param int                 $finished Unix time the last scan ended.
+	 * @param array<string,mixed> $sums     The figures from numbers().
 	 * @return array{colour:string,text:string,fix:?string}
 	 */
-	private static function last_scan( int $finished ): array {
-		global $wpdb;
-		$table = Lifecycle::table( 'pages' );
-		$sums  = $wpdb->get_row( "SELECT COALESCE(SUM(scan_status = 'ok'),0) AS scanned, COALESCE(SUM(issues),0) AS issues, COALESCE(SUM(reviews),0) AS reviews, COALESCE(SUM(issues > 0),0) AS pages, COALESCE(SUM(scan_status IN ('timeout','http','redirect','failed')),0) AS unscanned FROM {$table}", ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Our table; one aggregate.
-		$sums  = array_map( 'intval', $sums ? $sums : array() ) + array_fill_keys( array( 'scanned', 'issues', 'reviews', 'pages', 'unscanned' ), 0 );
-		$n     = static fn( int $count ): string => number_format_i18n( $count );
+	private static function last_scan( int $finished, array $sums ): array {
+		$n = static fn( int $count ): string => number_format_i18n( $count );
 		/* translators: 1: date, 2: pages scanned, 3: issues, 4: pages with issues, 5: reviews, 6: the "could not be scanned" part, empty or starting with a comma. */
 		$text = __( 'Last scan %1$s: %2$s, %3$s on %4$s, %5$s to check by hand%6$s.', 'performant-accessibility-checker' );
 		/* translators: %s: a number of pages. */
