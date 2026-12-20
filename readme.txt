@@ -13,6 +13,10 @@ Find accessibility problems on your real pages and see how to fix each one. No o
 
 Performant Accessibility Checker is in development and not yet released.
 
+== Third-party code ==
+
+This plugin bundles axe-core 4.14.1 (Deque Systems, MPL 2.0), unmodified, in `assets/vendor/axe/` with its LICENSE file. It is served from your own site. The source is at https://github.com/dequelabs/axe-core, tag `v4.14.1`.
+
 == Changelog ==
 
 = 0.1.0 =

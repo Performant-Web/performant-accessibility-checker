@@ -452,7 +452,7 @@ There are no transients and no scheduled events.
 | --- | --- | --- |
 | Front-end page with no fix on (active vs inactive) | +0 queries, and no script, style or markup of ours in the page (PR gate); time recorded, judged nightly | QUALITY.md §5, and the org pain suite's front-end check |
 | Front-end page with the fix on, holding 3 media-library images with empty alt attributes | +0 queries of ours (core has already loaded each image's meta when the filter runs); no script, style or element of ours; only `alt` attributes differ. Never more than one query per image | a test on that fixture page |
-| A scan request | may add 1 query of ours, `axe.min.js` as released (653,780 bytes unpacked for 4.14.1; its gzipped size is recorded at build and may only change with a version bump) and `runner.js`, 3 KB or less gzipped | a test on that request; the build's size check |
+| A scan request | may add 1 query of ours, `axe.min.js` as released (653,780 bytes unpacked for 4.14.1; its gzipped size, 182,614 bytes, is recorded in `data/rules.json` at build and may only change with a version bump) and `runner.js`, 3 KB or less gzipped | a test on that request; the build's size check |
 | Saving a post | 0 queries of ours; nothing is hooked | a test on the save request |
 | Inventory batch (`POST /scan/step`) | 500 posts or 20 seconds, whichever comes first; 8 queries of ours or fewer, not counting what WordPress itself runs to build the permalinks | REST test on the product fixture |
 | Handing out a page (`POST /scan/step`) | 5 queries of ours or fewer | REST test |
@@ -539,7 +539,7 @@ Edge cases to test, each with its expected result: a site in a subdirectory (sca
 
 ## 15. Open questions
 
-1. **The gzipped size of `axe.min.js` 4.14.1 and the exact number of rules under F2's tags** were not measured (the documentation read lists 91 on its development branch). *The developer records both when the file is added: the size in §10, the count from the generated `data/rules.json`.*
+1. **The gzipped size of `axe.min.js` 4.14.1 and the exact number of rules under F2's tags.** Answered: 182,614 bytes gzipped at level 9 (§10), and 100 rules in `data/rules.json`.
 2. **What it takes for script-delaying and script-combining plugins to leave the two scan-request tags alone** (an attribute on the tag, a constant, or nothing) was not read from those plugins' documentation. *The developer finds out against the conflict set in milestone 4. Until then such a setup gives `timeout` with its fix, which is correct behaviour, so no flow waits on this.*
 3. **That `rules: { 'target-size': { enabled: true } }` together with `runOnly` tags runs `target-size`, and that text over a background image is reported as incomplete,** are taken from axe-core's documentation as read, not from a run. *The developer confirms both in the lab in milestone 1; if the second differs, `lab-review` uses another case that the pinned release reports as incomplete.*
 4. **That WordPress core has always loaded an image's meta before `wp_content_img_tag` runs** (core primes the cache only when a post has more than one library image, and otherwise loads the meta while adding `srcset`). *The developer settles it with the §10 test on pages holding one image and three; if the one-image case costs a query, `Fixes\AltFromLibrary` stays inside the "one query per image" limit and §10's first figure is corrected.*
