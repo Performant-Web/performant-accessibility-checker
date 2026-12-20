@@ -31,6 +31,7 @@ final class Plugin {
 		Lifecycle::register();
 		Scan\Request::init();
 		Rest::init();
+		Admin\Screen::init();
 
 		/**
 		 * Fires once the plugin has booted.
