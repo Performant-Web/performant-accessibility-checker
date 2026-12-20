@@ -84,6 +84,50 @@ class QueryTest extends WP_UnitTestCase {
 		$this->assertSame( 1, $this->queries( static fn() => Query::counts() ) );
 	}
 
+	public function test_duplicate_empty_alt_rows_are_listed_and_counted_once(): void {
+		$id = $this->image();
+		add_post_meta( $id, '_wp_attachment_image_alt', '' );
+		add_post_meta( $id, '_wp_attachment_image_alt', '' );
+
+		$this->assertSame( 1, Query::counts()['missing'] );
+		$this->assertSame( array( $id ), Query::page( 'missing', 1 )['ids'] );
+		$this->assertSame( 1, Query::page( 'missing', 1 )['total'] );
+	}
+
+	public function test_only_the_lowest_meta_id_alt_row_counts(): void {
+		$id = $this->image();
+		add_post_meta( $id, '_wp_attachment_image_alt', 'Kettle' );
+		add_post_meta( $id, '_wp_attachment_image_alt', '' );
+
+		$this->assertSame( 0, Query::counts()['missing'] );
+		$this->assertSame( array(), Query::page( 'missing', 1 )['ids'] );
+	}
+
+	public function test_duplicate_decorative_rows_are_counted_once(): void {
+		$id = $this->image();
+		add_post_meta( $id, '_perfa11y_decorative', '1' );
+		add_post_meta( $id, '_perfa11y_decorative', '1' );
+
+		$this->assertSame(
+			array(
+				'missing'    => 0,
+				'decorative' => 1,
+			),
+			Query::counts()
+		);
+		$this->assertSame( array( $id ), Query::page( 'decorative', 1 )['ids'] );
+	}
+
+	public function test_whitespace_only_alt_counts_as_missing_like_php_trim(): void {
+		$tabs   = $this->image( '2026-01-01 10:00:00', "\t\n" );
+		$padded = $this->image( '2026-01-02 10:00:00', ' a ' );
+		$cr     = $this->image( '2026-01-03 10:00:00', "\r\v\0 " );
+
+		$this->assertSame( 2, Query::counts()['missing'] );
+		$this->assertSame( array( $cr, $tabs ), Query::page( 'missing', 1 )['ids'] );
+		$this->assertNotContains( $padded, Query::page( 'missing', 1 )['ids'] );
+	}
+
 	public function test_unknown_view_is_refused(): void {
 		$this->expectException( InvalidArgumentException::class );
 		Query::page( 'all', 1 );
