@@ -295,7 +295,31 @@
 		link.removeAttribute( 'aria-disabled' );
 	}
 
+	// F4: Ignore everywhere / Stop ignoring. Reload on success; show the route's message otherwise.
+	async function ignoreRule( button ) {
+		button.disabled = true;
+		say( notice, '' );
+		try {
+			await request( '/rules/ignore', 'POST', {
+				rule: button.dataset.rule,
+				on: button.dataset.on === '1',
+			} );
+			window.location.reload();
+		} catch ( error ) {
+			say(
+				notice,
+				String( ( error && ( error.message || error.code ) ) || error )
+			);
+			button.disabled = false;
+		}
+	}
+
 	document.addEventListener( 'click', ( event ) => {
+		const ignore = event.target.closest( '.perfa11y-ignore-rule' );
+		if ( ignore ) {
+			ignoreRule( ignore );
+			return;
+		}
 		const link = event.target.closest( '.perfa11y-scan-page' );
 		if ( link ) {
 			event.preventDefault();

@@ -1,6 +1,6 @@
 <?php
 /**
- * The REST routes for scans (SPEC §9, F3).
+ * The REST routes for scans and ignoring (SPEC §9, F3, F4).
  *
  * @package Performant\AccessibilityChecker
  */
@@ -61,7 +61,7 @@ final class Rest {
 	 */
 	public static function register_routes(): void {
 		$routes = array(
-			'/scan'        => array(
+			'/scan'         => array(
 				'scan_start',
 				array(
 					'scope' => array(
@@ -71,10 +71,10 @@ final class Rest {
 					),
 				),
 			),
-			'/scan/step'   => array( 'scan_step', array() ),
-			'/scan/resume' => array( 'scan_resume', array() ),
-			'/scan/cancel' => array( 'scan_cancel', array() ),
-			'/scan/page'   => array(
+			'/scan/step'    => array( 'scan_step', array() ),
+			'/scan/resume'  => array( 'scan_resume', array() ),
+			'/scan/cancel'  => array( 'scan_cancel', array() ),
+			'/scan/page'    => array(
 				'scan_page',
 				array(
 					'id' => array(
@@ -83,7 +83,7 @@ final class Rest {
 					),
 				),
 			),
-			'/scan/result' => array(
+			'/scan/result'  => array(
 				'scan_result',
 				array(
 					'id'    => array(
@@ -91,6 +91,19 @@ final class Rest {
 						'required' => true,
 					),
 					'token' => array( 'type' => 'string' ),
+				),
+			),
+			'/rules/ignore' => array(
+				'rules_ignore',
+				array(
+					'rule' => array(
+						'type'     => 'string',
+						'required' => true,
+					),
+					'on'   => array(
+						'type'     => 'boolean',
+						'required' => true,
+					),
 				),
 			),
 		);
@@ -351,6 +364,32 @@ final class Rest {
 	}
 
 	/**
+	 * POST /rules/ignore: ignore a rule everywhere, or stop (SPEC F4).
+	 *
+	 * @param WP_REST_Request $request The request.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function rules_ignore( WP_REST_Request $request ) {
+		$gate = self::cleaned();
+		if ( $gate ) {
+			return $gate;
+		}
+		$rule = (string) $request['rule'];
+		if ( ! Rules::has( $rule ) ) {
+			return self::error( 'perfa11y_unknown_rule', 400, __( 'This rule is not one the checker knows.', 'performant-accessibility-checker' ) );
+		}
+		$on = (bool) $request['on'];
+		return new WP_REST_Response(
+			array(
+				'rule'  => $rule,
+				'on'    => $on,
+				'pages' => Findings::ignore_rule( $rule, $on ),
+			)
+		);
+	}
+
+	/**
 	 * GET /status.
 	 */
 	public static function status(): WP_REST_Response {
@@ -385,10 +424,11 @@ final class Rest {
 	/**
 	 * An error in CORE C4's shape.
 	 *
-	 * @param string $code   Code.
-	 * @param int    $status HTTP status.
+	 * @param string $code    Code.
+	 * @param int    $status  HTTP status.
+	 * @param string $message Shown to the user; the code when empty.
 	 */
-	private static function error( string $code, int $status ): WP_Error {
-		return new WP_Error( $code, $code, array( 'status' => $status ) );
+	private static function error( string $code, int $status, string $message = '' ): WP_Error {
+		return new WP_Error( $code, '' === $message ? $code : $message, array( 'status' => $status ) );
 	}
 }

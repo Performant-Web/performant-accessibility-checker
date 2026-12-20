@@ -17,7 +17,7 @@ function seed( rows: { path: string; status: string; issues?: number; scanned?: 
 
 test.describe( 'Accessibility Checker screen', () => {
 	test.beforeEach( () => {
-		wpCli( 'eval \'global $wpdb; $wpdb->query( "DELETE FROM " . $wpdb->prefix . "perfa11y_pages" ); delete_option( "perfa11y_state" );\'' );
+		wpCli( 'eval \'global $wpdb; $wpdb->query( "DELETE FROM " . $wpdb->prefix . "perfa11y_pages" ); $wpdb->query( "DELETE FROM " . $wpdb->prefix . "perfa11y_findings" ); delete_option( "perfa11y_state" );\'' );
 	} );
 
 	test( 'a fresh screen shows the grey line, the limits sentence and the empty state', async ( { admin, page } ) => {
@@ -33,7 +33,7 @@ test.describe( 'Accessibility Checker screen', () => {
 			{ path: '/e2e-timeout/', status: 'timeout' },
 			{ path: '/e2e-new/', status: 'new' },
 		] );
-		await admin.visitAdminPage( 'tools.php', 'page=performant-accessibility-checker' );
+		await admin.visitAdminPage( 'tools.php', 'page=performant-accessibility-checker&tab=pages' );
 		const rows = page.locator( '.wp-list-table tbody tr' );
 		await expect( rows ).toHaveCount( 3 );
 		await expect( rows.filter( { hasText: '/e2e-ok/' } ) ).toContainText( 'Scanned' );

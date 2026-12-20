@@ -13,7 +13,7 @@ use Performant\AccessibilityChecker\Scan\State;
 use Performant\AccessibilityChecker\Status;
 
 /**
- * One screen, rendered by the server. Only the Pages tab exists so far.
+ * One screen, rendered by the server: the Issues tab (the default) and the Pages tab so far.
  */
 final class Screen {
 
@@ -167,8 +167,13 @@ final class Screen {
 			self::buttons();
 		}
 		if ( ! ( is_multisite() && get_site_option( Lifecycle::CLEANED_OPTION ) ) ) {
-			self::tabs();
-			self::pages_tab();
+			$tab = self::tab();
+			self::tabs( $tab );
+			if ( 'pages' === $tab ) {
+				self::pages_tab();
+			} else {
+				IssuesTab::render();
+			}
 		}
 		echo '</div>';
 	}
@@ -194,15 +199,34 @@ final class Screen {
 	}
 
 	/**
-	 * The tab bar: Pages only, until the other tabs land.
+	 * The tab asked for; Issues by default.
 	 */
-	private static function tabs(): void {
-		$args = array(
-			'page' => self::SLUG,
-			'tab'  => 'pages',
+	private static function tab(): string {
+		$tab = isset( $_GET['tab'] ) && is_scalar( $_GET['tab'] ) ? sanitize_key( wp_unslash( (string) $_GET['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification -- Reading which tab to show.
+		return 'pages' === $tab ? 'pages' : 'issues';
+	}
+
+	/**
+	 * The tab bar.
+	 *
+	 * @param string $current The tab shown.
+	 */
+	private static function tabs( string $current ): void {
+		$tabs = array(
+			'issues' => __( 'Issues', 'performant-accessibility-checker' ),
+			'pages'  => __( 'Pages', 'performant-accessibility-checker' ),
 		);
-		$url  = add_query_arg( $args, admin_url( 'tools.php' ) );
-		echo '<nav class="nav-tab-wrapper"><a href="' . esc_url( $url ) . '" class="nav-tab nav-tab-active" aria-current="page">' . esc_html__( 'Pages', 'performant-accessibility-checker' ) . '</a></nav>';
+		echo '<nav class="nav-tab-wrapper">';
+		foreach ( $tabs as $tab => $label ) {
+			$args = array(
+				'page' => self::SLUG,
+				'tab'  => $tab,
+			);
+			$url  = add_query_arg( $args, admin_url( 'tools.php' ) );
+			$here = $tab === $current;
+			echo '<a href="' . esc_url( $url ) . '" class="nav-tab' . ( $here ? ' nav-tab-active" aria-current="page' : '' ) . '">' . esc_html( $label ) . '</a>';
+		}
+		echo '</nav>';
 	}
 
 	/**

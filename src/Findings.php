@@ -1,11 +1,13 @@
 <?php
 /**
- * The findings table: replacing a page's rows and recounting its totals (SPEC F3).
+ * The findings table: replacing a page's rows, ignoring a rule and recounting totals (SPEC F3, F4).
  *
  * @package Performant\AccessibilityChecker
  */
 
 namespace Performant\AccessibilityChecker;
+
+use Performant\AccessibilityChecker\Core\Events;
 
 // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
 
@@ -17,6 +19,8 @@ final class Findings {
 	private const MAX_ELEMENTS_SUM = 4294967295;
 
 	private const MAX_COUNT = 65535;
+
+	public const IGNORED_OPTION = 'perfa11y_ignored_rules';
 
 	/**
 	 * Replace a page's findings with new ones, keeping what the owner ignored.
@@ -42,7 +46,7 @@ final class Findings {
 			return;
 		}
 
-		$everywhere = array_flip( array_map( 'strval', (array) get_option( 'perfa11y_ignored_rules', array() ) ) );
+		$everywhere = array_flip( array_map( 'strval', self::ignored_rules() ) );
 		$values     = array();
 		foreach ( $findings as $finding ) {
 			$is_ignored = isset( $ignored[ $finding['rule'] . '|' . $finding['kind'] ] ) || isset( $everywhere[ $finding['rule'] ] );
@@ -88,5 +92,96 @@ final class Findings {
 		);
 		$wpdb->update( Lifecycle::table( 'pages' ), $counters, array( 'id' => $page_id ) );
 		return $counters;
+	}
+
+	/**
+	 * The rules ignored everywhere.
+	 *
+	 * @return string[]
+	 */
+	public static function ignored_rules(): array {
+		return array_values( array_map( 'strval', (array) get_option( self::IGNORED_OPTION, array() ) ) );
+	}
+
+	/**
+	 * One line per rule of a kind (SPEC F4): the highest impact, the pages and the elements, in the tab's order.
+	 *
+	 * @param string $kind    issue or review.
+	 * @param bool   $ignored The ignored findings instead of the counted ones.
+	 * @return array<int,array{rule:string,impact:int,pages:int,elements:int}>
+	 */
+	public static function by_rule( string $kind, bool $ignored ): array {
+		global $wpdb;
+		$table = Lifecycle::table( 'findings' );
+		$rows  = (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT rule, MAX(impact) AS impact, COUNT(DISTINCT page_id) AS pages, SUM(elements) AS elements
+				FROM {$table} WHERE kind = %s AND ignored = %d GROUP BY rule",
+				$kind,
+				$ignored ? 1 : 0
+			),
+			ARRAY_A
+		);
+		$lines = array();
+		foreach ( $rows as $row ) {
+			$lines[] = array(
+				'rule'     => (string) $row['rule'],
+				'impact'   => (int) $row['impact'],
+				'pages'    => (int) $row['pages'],
+				'elements' => (int) $row['elements'],
+			);
+		}
+		usort(
+			$lines,
+			static function ( array $a, array $b ): int {
+				return array( $b['impact'], $b['pages'], $a['rule'] ) <=> array( $a['impact'], $a['pages'], $b['rule'] );
+			}
+		);
+		return $lines;
+	}
+
+	/**
+	 * How many lines the Ignored view has: distinct rule and kind pairs with an ignored finding.
+	 */
+	public static function ignored_lines(): int {
+		global $wpdb;
+		$table = Lifecycle::table( 'findings' );
+		return (int) $wpdb->get_var( "SELECT COUNT(*) FROM ( SELECT DISTINCT rule, kind FROM {$table} WHERE ignored = 1 ) AS pairs" );
+	}
+
+	/**
+	 * Ignore a rule everywhere, or stop, and recount the pages that hold it in one statement (SPEC F4).
+	 *
+	 * @param string $rule Rule id, already checked against Rules.
+	 * @param bool   $on   Ignore, or stop ignoring.
+	 * @return int The pages recounted.
+	 */
+	public static function ignore_rule( string $rule, bool $on ): int {
+		global $wpdb;
+		$rules = array_values( array_diff( self::ignored_rules(), array( $rule ) ) );
+		if ( $on ) {
+			$rules[] = $rule;
+		}
+		update_option( self::IGNORED_OPTION, $rules, false );
+
+		$table = Lifecycle::table( 'findings' );
+		$pages = Lifecycle::table( 'pages' );
+		$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET ignored = %d WHERE rule = %s", $on ? 1 : 0, $rule ) );
+		$held = $wpdb->prepare( "SELECT DISTINCT page_id FROM {$table} WHERE rule = %s", $rule );
+		$wpdb->query(
+			"UPDATE {$pages} p INNER JOIN ( {$held} ) AS held ON held.page_id = p.id
+			LEFT JOIN (
+				SELECT page_id, SUM(kind = 'issue') AS issues, SUM(kind = 'review') AS reviews,
+					SUM(CASE WHEN kind = 'issue' THEN elements ELSE 0 END) AS elements,
+					MAX(CASE WHEN kind = 'issue' THEN impact ELSE 0 END) AS worst
+				FROM {$table} WHERE ignored = 0 AND page_id IN ( {$held} ) GROUP BY page_id
+			) AS c ON c.page_id = p.id
+			SET p.issues = LEAST(" . self::MAX_COUNT . ', COALESCE(c.issues, 0)), p.reviews = LEAST(' . self::MAX_COUNT . ', COALESCE(c.reviews, 0)),
+				p.elements = LEAST(' . self::MAX_ELEMENTS_SUM . ', COALESCE(c.elements, 0)), p.worst = LEAST(4, COALESCE(c.worst, 0))'
+		);
+		$count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(DISTINCT page_id) FROM {$table} WHERE rule = %s", $rule ) );
+
+		Events::record( $on ? 'ignore' : 'unignore', array( 'rule' => $rule ) );
+		return $count;
 	}
 }

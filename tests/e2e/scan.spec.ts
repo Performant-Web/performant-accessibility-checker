@@ -23,12 +23,12 @@ test.describe( 'F3 the scan in the browser', () => {
 
 	test.afterAll( () => {
 		outboundLogger( 'off' );
-		wpCli( 'eval \'global $wpdb; $wpdb->query( "DELETE FROM {$wpdb->prefix}perfa11y_pages" ); delete_option( "perfa11y_state" );\'' );
+		wpCli( 'eval \'global $wpdb; $wpdb->query( "DELETE FROM {$wpdb->prefix}perfa11y_pages" ); $wpdb->query( "DELETE FROM {$wpdb->prefix}perfa11y_findings" ); delete_option( "perfa11y_state" );\'' );
 		accessibilityLab( 'off' );
 	} );
 
 	test.beforeEach( () => {
-		wpCli( 'eval \'global $wpdb; $wpdb->query( "DELETE FROM {$wpdb->prefix}perfa11y_pages" ); delete_option( "perfa11y_state" );\'' );
+		wpCli( 'eval \'global $wpdb; $wpdb->query( "DELETE FROM {$wpdb->prefix}perfa11y_pages" ); $wpdb->query( "DELETE FROM {$wpdb->prefix}perfa11y_findings" ); delete_option( "perfa11y_state" );\'' );
 	} );
 
 	test( 'Scan site scans the lab one frame at a time and reloads', async ( { admin, page } ) => {
@@ -94,7 +94,7 @@ test.describe( 'F3 the scan in the browser', () => {
 	} );
 
 	test( 'Scan this page on lab-six stores its result and leaves the state alone', async ( { admin, page } ) => {
-		await admin.visitAdminPage( 'tools.php', SCREEN );
+		await admin.visitAdminPage( 'tools.php', SCREEN + '&tab=pages' );
 		wpCli( 'eval \'global $wpdb; $u = home_url( "/lab-six/" ); $wpdb->replace( $wpdb->prefix . "perfa11y_pages", array( "url_hash" => \\Performant\\AccessibilityChecker\\Pages::hash( $u ), "url" => $u ) );\'' );
 		await page.reload();
 		const before = wpCli( 'option get perfa11y_state' );
