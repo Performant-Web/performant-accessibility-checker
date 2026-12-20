@@ -370,6 +370,7 @@ final class Rest {
 				),
 				'stopped'        => State::stopped( $state ),
 				'last'           => $state['last'] ?? null,
+				'header'         => Status::line(),
 			)
 		);
 	}

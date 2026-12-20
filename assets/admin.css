@@ -1,0 +1,9 @@
+/* Accessibility Checker screen only (STANDARDS N1): loaded on Tools → Accessibility Checker. */
+.perfa11y .perfa11y-grey { border-left-color: #787c82; background: #f6f7f7; }
+.perfa11y .perfa11y-limits { max-width: 60em; margin: 1em 0; }
+.perfa11y .nav-tab-wrapper { margin-bottom: 1em; }
+.perfa11y .perfa11y-title, .perfa11y .perfa11y-reason { color: #50575e; }
+.perfa11y .wp-list-table .column-issues, .perfa11y .wp-list-table .column-reviews { width: 7em; }
+.perfa11y .wp-list-table .column-status { width: 16em; }
+.perfa11y .wp-list-table .column-scanned { width: 12em; }
+.perfa11y .tablenav select { margin-right: 4px; }

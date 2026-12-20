@@ -1,0 +1,210 @@
+<?php
+/**
+ * The Pages tab's list table (SPEC F4).
+ *
+ * @package Performant\AccessibilityChecker
+ */
+
+namespace Performant\AccessibilityChecker\Tests\Admin;
+
+use Performant\AccessibilityChecker\Admin\PagesTable;
+use Performant\AccessibilityChecker\Lifecycle;
+use Performant\AccessibilityChecker\Pages;
+use WP_UnitTestCase;
+
+// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.Security.NonceVerification
+
+/**
+ * Covers PagesTable.
+ */
+class PagesTableTest extends WP_UnitTestCase {
+
+	public function set_up() {
+		parent::set_up();
+		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
+		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
+		Lifecycle::ensure_tables();
+		$this->clear();
+	}
+
+	public function tear_down() {
+		$this->clear();
+		$_GET = array();
+		parent::tear_down();
+	}
+
+	private function clear(): void {
+		global $wpdb;
+		foreach ( array( 'pages', 'findings' ) as $name ) {
+			$table = Lifecycle::table( $name );
+			$wpdb->query( "DELETE FROM {$table}" );
+		}
+	}
+
+	/**
+	 * Insert a page row.
+	 *
+	 * @param string              $url   The address.
+	 * @param array<string,mixed> $extra Columns.
+	 */
+	private function row( string $url, array $extra = array() ): int {
+		global $wpdb;
+		$wpdb->insert(
+			Lifecycle::table( 'pages' ),
+			array_merge(
+				array(
+					'url_hash' => Pages::hash( $url ),
+					'url'      => $url,
+				),
+				$extra
+			)
+		);
+		return (int) $wpdb->insert_id;
+	}
+
+	/**
+	 * Load the table with query arguments.
+	 *
+	 * @param array<string,string> $get Query arguments.
+	 * @return string[] The addresses listed.
+	 */
+	private function urls( array $get = array() ): array {
+		$_GET  = $get;
+		$table = new PagesTable();
+		$table->prepare_items();
+		return array_column( $table->items, 'url' );
+	}
+
+	public function test_default_order_is_the_rank(): void {
+		$this->row( 'http://e.test/old/', array( 'modified' => '2020-01-01 00:00:00' ) );
+		$this->row( 'http://e.test/new/', array( 'modified' => '2024-01-01 00:00:00' ) );
+		$this->row(
+			'http://e.test/',
+			array(
+				'is_home'  => 1,
+				'modified' => '2000-01-01 00:00:00',
+			)
+		);
+		$this->assertSame( array( 'http://e.test/', 'http://e.test/new/', 'http://e.test/old/' ), $this->urls() );
+	}
+
+	public function test_sort_by_issues_descending(): void {
+		$this->row( 'http://e.test/a/', array( 'issues' => 1 ) );
+		$this->row( 'http://e.test/b/', array( 'issues' => 9 ) );
+		$this->assertSame(
+			array( 'http://e.test/b/', 'http://e.test/a/' ),
+			$this->urls(
+				array(
+					'orderby' => 'issues',
+					'order'   => 'desc',
+				)
+			)
+		);
+	}
+
+	public function test_status_filter(): void {
+		$this->row( 'http://e.test/a/', array( 'scan_status' => 'timeout' ) );
+		$this->row( 'http://e.test/b/', array( 'scan_status' => 'ok' ) );
+		$this->assertSame( array( 'http://e.test/a/' ), $this->urls( array( 'status' => 'timeout' ) ) );
+	}
+
+	public function test_rule_filter_skips_ignored_findings(): void {
+		global $wpdb;
+		$a = $this->row( 'http://e.test/a/' );
+		$b = $this->row( 'http://e.test/b/' );
+		$c = $this->row( 'http://e.test/c/' );
+		foreach ( array( array( $a, 0 ), array( $b, 1 ) ) as $pair ) {
+			$wpdb->insert(
+				Lifecycle::table( 'findings' ),
+				array(
+					'page_id' => $pair[0],
+					'rule'    => 'image-alt',
+					'kind'    => 'issue',
+					'samples' => '[]',
+					'ignored' => $pair[1],
+				)
+			);
+		}
+		$wpdb->insert(
+			Lifecycle::table( 'findings' ),
+			array(
+				'page_id' => $c,
+				'rule'    => 'label',
+				'kind'    => 'issue',
+				'samples' => '[]',
+			)
+		);
+		$this->assertSame( array( 'http://e.test/a/' ), $this->urls( array( 'rule' => 'image-alt' ) ) );
+	}
+
+	public function test_search_matches_part_of_the_address(): void {
+		$this->row( 'http://e.test/lab-six/' );
+		$this->row( 'http://e.test/other/' );
+		$this->assertSame( array( 'http://e.test/lab-six/' ), $this->urls( array( 's' => 'lab-six' ) ) );
+	}
+
+	public function test_51_rows_make_two_pages(): void {
+		for ( $i = 1; $i <= 51; $i++ ) {
+			$this->row( "http://e.test/p{$i}/", array( 'object_id' => $i ) );
+		}
+		$this->assertCount( 50, $this->urls() );
+		$this->assertCount( 1, $this->urls( array( 'paged' => '2' ) ) );
+	}
+
+	public function test_a_page_of_50_rows_takes_10_queries_or_fewer(): void {
+		$ids = self::factory()->post->create_many( 50 );
+		foreach ( $ids as $id ) {
+			$this->row(
+				"http://e.test/q{$id}/",
+				array(
+					'object_type' => 'post',
+					'object_id'   => $id,
+				)
+			);
+		}
+		wp_cache_flush();
+		$count   = 0;
+		$counter = static function ( $sql ) use ( &$count ) {
+			++$count;
+			return $sql;
+		};
+		add_filter( 'query', $counter );
+		$_GET  = array();
+		$table = new PagesTable();
+		$table->prepare_items();
+		ob_start();
+		$table->display();
+		ob_end_clean();
+		remove_filter( 'query', $counter );
+		$this->assertLessThanOrEqual( 10, $count );
+	}
+
+	public function test_an_address_is_printed_escaped(): void {
+		$this->row( 'http://e.test/<script>alert(1)</script>/' );
+		$_GET  = array();
+		$table = new PagesTable();
+		$table->prepare_items();
+		ob_start();
+		$table->display();
+		$html = ob_get_clean();
+		$this->assertStringNotContainsString( '<script>', $html );
+		$this->assertStringContainsString( '&lt;script&gt;', $html );
+	}
+
+	public function test_empty_states(): void {
+		$_GET  = array();
+		$table = new PagesTable();
+		$table->prepare_items();
+		ob_start();
+		$table->no_items();
+		$this->assertSame( 'No results yet.', ob_get_clean() );
+
+		$this->row( 'http://e.test/a/' );
+		$_GET  = array( 'status' => 'failed' );
+		$table = new PagesTable();
+		$table->prepare_items();
+		ob_start();
+		$table->no_items();
+		$this->assertSame( 'No pages match these filters.', ob_get_clean() );
+	}
+}
