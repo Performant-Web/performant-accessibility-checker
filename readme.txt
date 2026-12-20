@@ -16,4 +16,4 @@ Performant Accessibility Checker is in development and not yet released.
 == Changelog ==
 
 = 0.1.0 =
-* In development.
+* In development. Creates its two tables on activation and removes them on uninstall (unless "Keep data" is on).

@@ -1,6 +1,6 @@
 <?php
 /**
- * Uninstall. Nothing is stored yet; each component that stores data adds its cleanup here (SPEC §14).
+ * Uninstall. The registry of what the plugin stores lives in Lifecycle (SPEC §14, CORE C12).
  *
  * @package Performant\AccessibilityChecker
  */
@@ -10,3 +10,8 @@
 if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
+
+require_once __DIR__ . '/src/Autoloader.php';
+Performant\AccessibilityChecker\Autoloader::register( __DIR__ . '/src' );
+
+Performant\AccessibilityChecker\Lifecycle::uninstall();
