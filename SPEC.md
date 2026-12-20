@@ -437,7 +437,7 @@ There are no transients and no scheduled events.
 | `src/Scan/Token.php`, `src/Scan/Request.php`, `assets/runner.js` | F2, F3 | administrator, logged-out visitor (no token, a bad token) |
 | `src/Scan/State.php`, `src/Scan/Results.php`, `assets/admin.js` | F3, F7 (Cancel, Resume) | administrator, a second administrator |
 | `src/Findings.php` | F3, F4, F7 | administrator |
-| `src/Rules.php` | F4, F3 (dropped findings) | administrator |
+| `src/Rules.php`, `src/RulesCopy.php` | F4, F3 (dropped findings) | administrator |
 | `src/AltText/Query.php`, `src/AltText/Editor.php` | F5 | administrator |
 | `src/Fixes/Registry.php`, `src/Fixes/AltFromLibrary.php` | F6 | administrator, logged-out visitor (the page's HTML) |
 | `src/Admin/Screen.php` | F7, and the tabs of F4 to F6 | administrator, subscriber (refused) |

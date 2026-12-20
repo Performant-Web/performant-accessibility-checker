@@ -21,3 +21,4 @@ This plugin bundles axe-core 4.14.1 (Deque Systems, MPL 2.0), unmodified, in `as
 
 = 0.1.0 =
 * In development. Creates its two tables on activation and removes them on uninstall (unless "Keep data" is on).
+* Each of the 26 most common checks has its own title, the problem a visitor meets, and where in WordPress to fix it. Every other check shows axe-core's own description and a link to its explanation.
