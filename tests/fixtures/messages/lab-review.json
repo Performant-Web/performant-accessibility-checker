@@ -1,0 +1,19 @@
+{
+	"outcome": "ok",
+	"axe": "4.10.2",
+	"findings": [
+		{
+			"rule": "color-contrast",
+			"kind": "review",
+			"impact": 3,
+			"elements": 1,
+			"samples": [
+				{
+					"target": "color-contrast",
+					"html": "<p>x</p>",
+					"summary": "Fix it"
+				}
+			]
+		}
+	]
+}

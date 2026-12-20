@@ -1,0 +1,89 @@
+{
+	"outcome": "ok",
+	"axe": "4.10.2",
+	"findings": [
+		{
+			"rule": "image-alt",
+			"kind": "issue",
+			"impact": 3,
+			"elements": 2,
+			"samples": [
+				{
+					"target": "image-alt",
+					"html": "<p>x</p>",
+					"summary": "Fix it"
+				},
+				{
+					"target": "image-alt",
+					"html": "<p>x</p>",
+					"summary": "Fix it"
+				}
+			]
+		},
+		{
+			"rule": "label",
+			"kind": "issue",
+			"impact": 4,
+			"elements": 1,
+			"samples": [
+				{
+					"target": "label",
+					"html": "<p>x</p>",
+					"summary": "Fix it"
+				}
+			]
+		},
+		{
+			"rule": "link-name",
+			"kind": "issue",
+			"impact": 3,
+			"elements": 1,
+			"samples": [
+				{
+					"target": "link-name",
+					"html": "<p>x</p>",
+					"summary": "Fix it"
+				}
+			]
+		},
+		{
+			"rule": "button-name",
+			"kind": "issue",
+			"impact": 4,
+			"elements": 1,
+			"samples": [
+				{
+					"target": "button-name",
+					"html": "<p>x</p>",
+					"summary": "Fix it"
+				}
+			]
+		},
+		{
+			"rule": "color-contrast",
+			"kind": "issue",
+			"impact": 3,
+			"elements": 1,
+			"samples": [
+				{
+					"target": "color-contrast",
+					"html": "<p>x</p>",
+					"summary": "Fix it"
+				}
+			]
+		},
+		{
+			"rule": "html-has-lang",
+			"kind": "issue",
+			"impact": 3,
+			"elements": 1,
+			"samples": [
+				{
+					"target": "html-has-lang",
+					"html": "<p>x</p>",
+					"summary": "Fix it"
+				}
+			]
+		}
+	]
+}
