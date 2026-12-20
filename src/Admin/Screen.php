@@ -117,6 +117,18 @@ final class Screen {
 				'progress' => __( '{1} of {2} pages', 'performant-accessibility-checker' ),
 				/* translators: %s: pages read so far. */
 				'read'     => __( '{1} read', 'performant-accessibility-checker' ),
+				'saved'    => __( 'Saved.', 'performant-accessibility-checker' ),
+				'undo'     => __( 'Undo', 'performant-accessibility-checker' ),
+				/* translators: %s: a file name. */
+				'undone'   => __( 'Alt text removed for {1}.', 'performant-accessibility-checker' ),
+				/* translators: %s: a file name. */
+				'savedFor' => __( 'Saved alt text for {1}.', 'performant-accessibility-checker' ),
+				/* translators: %s: a number of images. */
+				'marked'   => __( 'Updated {1} images.', 'performant-accessibility-checker' ),
+				/* translators: %s: file names. */
+				'skipped'  => __( 'Not changed: {1}.', 'performant-accessibility-checker' ),
+				'ticked'   => __( 'Tick at least one image first.', 'performant-accessibility-checker' ),
+				'altError' => __( 'The change was not saved: {1}', 'performant-accessibility-checker' ),
 			),
 		);
 	}
@@ -177,6 +189,8 @@ final class Screen {
 				PageView::render();
 			} elseif ( 'pages' === $tab ) {
 				self::pages_tab();
+			} elseif ( 'alt' === $tab ) {
+				( new AltTextTab() )->render_tab();
 			} else {
 				IssuesTab::render();
 			}
@@ -215,7 +229,7 @@ final class Screen {
 	 */
 	private static function tab(): string {
 		$tab = isset( $_GET['tab'] ) && is_scalar( $_GET['tab'] ) ? sanitize_key( wp_unslash( (string) $_GET['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification -- Reading which tab to show.
-		return 'pages' === $tab ? 'pages' : 'issues';
+		return in_array( $tab, array( 'pages', 'alt' ), true ) ? $tab : 'issues';
 	}
 
 	/**
@@ -227,6 +241,7 @@ final class Screen {
 		$tabs = array(
 			'issues' => __( 'Issues', 'performant-accessibility-checker' ),
 			'pages'  => __( 'Pages', 'performant-accessibility-checker' ),
+			'alt'    => __( 'Alt text', 'performant-accessibility-checker' ),
 		);
 		echo '<nav class="nav-tab-wrapper">';
 		foreach ( $tabs as $tab => $label ) {

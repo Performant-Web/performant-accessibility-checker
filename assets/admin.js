@@ -392,6 +392,148 @@
 		}, cfg.retryDelay );
 	}
 
+	// F5 the Alt text tab: Save, Undo and Decorative update the row in place.
+	const altForm = $( 'alt-form' );
+	if ( altForm ) {
+		const live = $( 'alt-live' );
+		const rowOf = ( el ) => el.closest( 'tr[data-id]' );
+		const setCounts = ( counts ) => {
+			Object.keys( counts ).forEach( ( key ) => {
+				const span = document.querySelector(
+					'[data-perfa11y-count="' + key + '"]'
+				);
+				if ( span ) {
+					span.textContent = '(' + counts[ key ] + ')';
+				}
+			} );
+		};
+		const oops = ( error ) =>
+			say(
+				live,
+				fill( text.altError, [
+					( error && ( error.message || error.code ) ) || '',
+				] )
+			);
+		const focusNext = ( next ) => {
+			const target = next
+				? next.querySelector( 'input[type="text"], button' )
+				: null;
+			if ( target ) {
+				target.focus();
+			}
+		};
+		const leave = ( rows, answer ) => {
+			const done = answer.done || [];
+			let next = null;
+			rows.forEach( ( row ) => {
+				if ( done.indexOf( Number( row.dataset.id ) ) > -1 ) {
+					next = row.nextElementSibling || row.previousElementSibling;
+					row.remove();
+				}
+			} );
+			setCounts( answer.counts );
+			const names = ( answer.skipped || [] ).map( ( skip ) => {
+				const row = rows.find(
+					( r ) => Number( r.dataset.id ) === skip.id
+				);
+				return row ? row.dataset.name : '#' + skip.id;
+			} );
+			const parts = [ fill( text.marked, [ done.length ] ) ];
+			if ( names.length ) {
+				parts.push( fill( text.skipped, [ names.join( ', ' ) ] ) );
+			}
+			say( live, parts.join( ' ' ) );
+			focusNext( next );
+		};
+		const mark = async ( rows, on ) => {
+			try {
+				leave(
+					rows,
+					await request( '/alt/decorative', 'POST', {
+						ids: rows.map( ( r ) => Number( r.dataset.id ) ),
+						on,
+					} )
+				);
+			} catch ( error ) {
+				oops( error );
+			}
+		};
+		const save = async ( row ) => {
+			const field = row.querySelector( '[data-perfa11y-field]' );
+			const controls = row.querySelector( '.perfa11y-alt-controls' );
+			try {
+				const answer = await request( '/alt', 'POST', {
+					id: Number( row.dataset.id ),
+					alt: field.value,
+				} );
+				setCounts( answer.counts );
+				const saved = document.createElement( 'span' );
+				saved.className = 'perfa11y-saved';
+				saved.textContent = text.saved + ' ';
+				const undo = document.createElement( 'button' );
+				undo.type = 'button';
+				undo.className = 'button';
+				undo.textContent = text.undo;
+				undo.addEventListener( 'click', async () => {
+					try {
+						setCounts(
+							(
+								await request(
+									'/alt/' + row.dataset.id,
+									'DELETE'
+								)
+							).counts
+						);
+						saved.remove();
+						field.value = '';
+						controls.hidden = false;
+						say( live, fill( text.undone, [ row.dataset.name ] ) );
+						field.focus();
+					} catch ( error ) {
+						oops( error );
+					}
+				} );
+				saved.appendChild( undo );
+				controls.hidden = true;
+				controls.parentNode.appendChild( saved );
+				say( live, fill( text.savedFor, [ row.dataset.name ] ) );
+				undo.focus();
+			} catch ( error ) {
+				oops( error );
+			}
+		};
+		altForm.addEventListener( 'click', ( event ) => {
+			const button = event.target.closest( '[data-perfa11y-act]' );
+			if ( ! button ) {
+				return;
+			}
+			const row = rowOf( button );
+			const act = button.dataset.perfa11yAct;
+			if ( act === 'save' ) {
+				save( row );
+			} else {
+				mark( [ row ], act === 'decorative' );
+			}
+		} );
+		altForm.addEventListener( 'submit', ( event ) => {
+			event.preventDefault();
+			const choice = [ 'action', 'action2' ]
+				.map( ( name ) => altForm.elements[ name ] )
+				.find( ( el ) => el && el.value !== '-1' );
+			if ( ! choice ) {
+				return;
+			}
+			const rows = Array.from(
+				altForm.querySelectorAll( 'tbody input[name="ids[]"]:checked' )
+			).map( rowOf );
+			if ( ! rows.length ) {
+				say( live, text.ticked );
+				return;
+			}
+			mark( rows, choice.value === 'decorative' );
+		} );
+	}
+
 	const state = cfg.state;
 	if ( state.running ) {
 		if ( state.mine ) {
