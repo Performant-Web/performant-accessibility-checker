@@ -33,6 +33,7 @@ final class Plugin {
 		Scan\Request::init();
 		Rest::init();
 		Admin\Screen::init();
+		Status\Diagnostics::register();
 
 		/**
 		 * Fires once the plugin has booted.
