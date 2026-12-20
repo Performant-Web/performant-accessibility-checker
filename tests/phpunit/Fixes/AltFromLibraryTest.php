@@ -9,6 +9,7 @@
 
 namespace Performant\AccessibilityChecker\Tests\Fixes;
 
+use Performant\AccessibilityChecker\Fixes\AltFromLibrary;
 use Performant\AccessibilityChecker\Fixes\Registry;
 use WP_HTML_Tag_Processor;
 use WP_UnitTestCase;
@@ -162,5 +163,80 @@ class AltFromLibraryTest extends WP_UnitTestCase {
 
 	public function test_one_image_costs_at_most_one(): void {
 		$this->assertLessThanOrEqual( 1, $this->our_queries( 1 ) );
+	}
+
+	private function post_with( string $content, string $modified = '', array $extra = array() ): int {
+		global $wpdb;
+		$id = self::factory()->post->create( array_merge( array( 'post_content' => $content ), $extra ) );
+		if ( '' !== $modified ) {
+			$wpdb->update( $wpdb->posts, array( 'post_modified_gmt' => $modified ), array( 'ID' => $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		}
+		return $id;
+	}
+
+	private function img( int $id, string $attrs = 'alt=""' ): string {
+		return '<img class="wp-image-' . $id . '" ' . $attrs . '>';
+	}
+
+	public function test_preview_counts_posts_and_images(): void {
+		$id = $this->image();
+		$a  = $this->post_with( $this->img( $id ), '2026-01-03 00:00:00', array( 'post_title' => 'A' ) );
+		$this->post_with( $this->img( $id ), '2026-01-02 00:00:00' );
+		$this->post_with( '<p>none</p>', '2026-01-01 00:00:00' );
+		$out = AltFromLibrary::preview();
+		$this->assertSame( 3, $out['posts'] );
+		$this->assertSame( 2, $out['images'] );
+		$this->assertCount( 2, $out['changes'] );
+		$this->assertSame( $a, $out['changes'][0]['post_id'] );
+		$this->assertSame( 'A', $out['changes'][0]['title'] );
+		$this->assertSame( 'Red kettle', $out['changes'][0]['alt'] );
+	}
+
+	public function test_preview_limits(): void {
+		$id = $this->image();
+		for ( $i = 0; $i < 101; $i++ ) {
+			$this->post_with( $this->img( $id ), gmdate( 'Y-m-d H:i:s', 1700000000 + $i * 60 ) );
+		}
+		$this->post_with( $this->img( $id ), '', array( 'post_status' => 'draft' ) );
+		$this->post_with( $this->img( $id ), '', array( 'post_password' => 'x' ) );
+		$out = AltFromLibrary::preview();
+		$this->assertSame( 100, $out['posts'] );
+		$this->assertSame( 100, $out['images'] );
+		$this->assertCount( 50, $out['changes'] );
+	}
+
+	public function test_preview_conditions(): void {
+		$id   = $this->image();
+		$deco = $this->image();
+		update_post_meta( $deco, '_perfa11y_decorative', '1' );
+		$blank = $this->image( '   ' );
+		$this->post_with(
+			'<img class="wp-image-' . $id . ' wp-image-' . $blank . '" alt="">'
+			. $this->img( $id, 'alt="typed"' )
+			. '<img alt="">'
+			. $this->img( $id, 'alt="" role="presentation"' )
+			. $this->img( $deco )
+			. $this->img( $blank )
+		);
+		$out = AltFromLibrary::preview();
+		$this->assertSame( 1, $out['images'] );
+		$this->assertSame( $id, $out['changes'][0]['attachment_id'] );
+	}
+
+	public function test_preview_query_budget(): void {
+		$ids = array( $this->image(), $this->image() );
+		for ( $i = 0; $i < 100; $i++ ) {
+			$this->post_with( $this->img( $ids[ $i % 2 ] ) );
+		}
+		wp_cache_flush();
+		$count         = 0;
+		$count_queries = static function ( $sql ) use ( &$count ) {
+			++$count;
+			return $sql;
+		};
+		add_filter( 'query', $count_queries );
+		AltFromLibrary::preview();
+		remove_filter( 'query', $count_queries );
+		$this->assertLessThanOrEqual( 6, $count );
 	}
 }

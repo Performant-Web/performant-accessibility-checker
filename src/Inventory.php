@@ -78,7 +78,7 @@ final class Inventory {
 	 *
 	 * @return string[]
 	 */
-	private static function post_types(): array {
+	public static function post_types(): array {
 		$types = array_diff( array_filter( get_post_types(), 'is_post_type_viewable' ), array( 'attachment' ) );
 		/**
 		 * Filters the post types the inventory lists.

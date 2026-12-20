@@ -16,6 +16,13 @@ const REST: string[] = [
 	'/performant-a11y/v1/scan/cancel',
 	'/performant-a11y/v1/scan/page',
 	'/performant-a11y/v1/scan/result',
+	'/performant-a11y/v1/alt',
+	'/performant-a11y/v1/alt/(?P<id>\\d+)',
+	'/performant-a11y/v1/alt/decorative',
+	'/performant-a11y/v1/fixes/alt-from-library/preview',
+	'/performant-a11y/v1/fixes',
+	'/performant-a11y/v1/findings/ignore',
+	'/performant-a11y/v1/rules/ignore',
 	'/performant-a11y/v1/status',
 ];
 const AJAX: string[] = [];
@@ -42,13 +49,13 @@ test.describe( 'Org pain suite: our entry points', () => {
 
 	test( 'refuse a request with no login, and a login with no nonce', async ( { page, playwright, baseURL } ) => {
 		const rest = ( route: string ) => `/?rest_route=${ encodeURIComponent( route ) }`;
-		const calls = REST.filter( ( route ) => route !== '/performant-a11y/v1' ).map( ( route ) => ( {
+		const calls = REST.filter( ( route ) => route !== '/performant-a11y/v1' && ! route.includes( '(?P<' ) ).map( ( route ) => ( {
 			route,
-			method: route.endsWith( '/status' ) ? 'GET' : 'POST',
+			method: route.endsWith( '/status' ) || route.endsWith( '/preview' ) ? 'GET' : 'POST',
 		} ) );
 		const anonymous = await playwright.request.newContext( { baseURL } );
 		for ( const { route, method } of calls ) {
-			const options = { data: { scope: 'all', id: 1 } };
+			const options = { data: { scope: 'all', id: 1, alt: 'x', ids: [ 1 ], on: true, rule: 'x', fix: 'alt-from-library' } };
 			const anon = await anonymous.fetch( rest( route ), { method, ...options } );
 			expect( anon.status(), `${ method } ${ route } logged out` ).toBe( 401 );
 			// The administrator's cookie without X-WP-Nonce runs as logged out.
