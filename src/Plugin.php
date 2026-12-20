@@ -29,6 +29,7 @@ final class Plugin {
 		self::$booted = true;
 
 		Lifecycle::register();
+		Scan\Request::init();
 
 		/**
 		 * Fires once the plugin has booted.
