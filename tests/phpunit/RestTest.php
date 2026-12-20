@@ -52,6 +52,7 @@ class RestTest extends WP_UnitTestCase {
 		$this->clear();
 		delete_option( State::OPTION );
 		delete_site_option( Lifecycle::CLEANED_OPTION );
+		delete_option( 'perfa11y_ignored_rules' );
 		Events::clear();
 		parent::tear_down();
 	}
@@ -242,6 +243,10 @@ class RestTest extends WP_UnitTestCase {
 	}
 
 	public function test_capability_and_logged_out(): void {
+		$ignore = array(
+			'rule' => 'image-alt',
+			'on'   => true,
+		);
 		$routes = array(
 			array( 'POST', '/scan', array( 'scope' => 'all' ) ),
 			array( 'POST', '/scan/step', array() ),
@@ -250,6 +255,7 @@ class RestTest extends WP_UnitTestCase {
 			array( 'POST', '/scan/page', array( 'id' => 1 ) ),
 			array( 'POST', '/scan/result', array( 'id' => 1 ) ),
 			array( 'GET', '/status', array() ),
+			array( 'POST', '/rules/ignore', $ignore ),
 		);
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
 		foreach ( $routes as $r ) {
@@ -290,5 +296,40 @@ class RestTest extends WP_UnitTestCase {
 		$this->result( $page, $message );
 		remove_filter( 'query', $tally );
 		$this->assertLessThanOrEqual( 10, $count, 'store a result' );
+	}
+
+	/**
+	 * POST /rules/ignore's parameters.
+	 *
+	 * @param string $rule Rule id.
+	 * @param bool   $on   Ignore, or stop.
+	 */
+	private function ignore( string $rule, bool $on ): array {
+		return array(
+			'rule' => $rule,
+			'on'   => $on,
+		);
+	}
+
+	public function test_rules_ignore_refuses_an_unknown_rule_and_ignores_a_known_one(): void {
+		$bad = $this->call( 'POST', '/rules/ignore', $this->ignore( 'not-a-rule', true ) );
+		$this->assertSame( 400, $bad->get_status() );
+		$this->assertSame( 'perfa11y_unknown_rule', $bad->as_error()->get_error_code() );
+		$this->assertFalse( get_option( 'perfa11y_ignored_rules' ) );
+
+		$ok = $this->call( 'POST', '/rules/ignore', $this->ignore( 'image-alt', true ) );
+		$this->assertSame( 200, $ok->get_status() );
+		$this->assertSame(
+			array(
+				'rule'  => 'image-alt',
+				'on'    => true,
+				'pages' => 0,
+			),
+			$ok->get_data()
+		);
+		$this->assertSame( array( 'image-alt' ), get_option( 'perfa11y_ignored_rules' ) );
+
+		update_site_option( Lifecycle::CLEANED_OPTION, 1 );
+		$this->assertSame( 409, $this->call( 'POST', '/rules/ignore', $this->ignore( 'image-alt', false ) )->get_status() );
 	}
 }
