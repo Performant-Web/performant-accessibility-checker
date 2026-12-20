@@ -287,6 +287,29 @@ class InventoryTest extends WP_UnitTestCase {
 		$this->assertLessThanOrEqual( 8, $count );
 	}
 
+	public function test_a_batch_that_is_first_and_last_sends_8_queries_or_fewer(): void {
+		global $wpdb;
+		$this->bulk_posts( 499 );
+
+		foreach ( array( 'all', 'changed' ) as $scope ) {
+			$this->clear();
+			$count = 0;
+			$spy   = static function ( $sql ) use ( &$count, $wpdb ) {
+				if ( false !== strpos( $sql, $wpdb->prefix . 'perfa11y_' ) || false !== strpos( $sql, 'post_modified_gmt DESC, ID DESC LIMIT' ) || false !== strpos( $sql, 'AS qualifying' ) ) {
+					++$count;
+				}
+				return $sql;
+			};
+			add_filter( 'query', $spy );
+			$result = Inventory::batch( 1, $scope, 0 );
+			remove_filter( 'query', $spy );
+
+			$this->assertTrue( $result['finished'], $scope );
+			$this->assertCount( 500, $this->rows(), $scope );
+			$this->assertLessThanOrEqual( 8, $count, $scope );
+		}
+	}
+
 	public function test_saving_a_post_touches_neither_table(): void {
 		global $wpdb;
 		$seen = 0;

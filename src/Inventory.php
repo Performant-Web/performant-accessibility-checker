@@ -17,7 +17,7 @@ final class Inventory {
 
 	public const BATCH_POSTS   = 500;
 	public const BATCH_SECONDS = 20;
-	private const CHUNK        = 100;
+	private const CHUNK        = 250;
 	private const EPOCH        = '1970-01-01 00:00:00';
 
 	/**
@@ -204,7 +204,7 @@ final class Inventory {
 	}
 
 	/**
-	 * Insert or update rows, 100 to a statement.
+	 * Insert or update rows, 250 to a statement: keeps a 500-post batch within SPEC §10's 8 queries.
 	 *
 	 * @param array<int,array<int,int|string>> $rows Rows as built by row().
 	 */
