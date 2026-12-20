@@ -1,0 +1,64 @@
+#!/usr/bin/env node
+/**
+ * Writes data/rules.json from the bundled axe-core (SPEC F4).
+ *
+ * Exit 0: written. 1: the file or its hash is wrong, or axe-core failed to load. 2: unknown argument.
+ * Standard library only.
+ */
+'use strict';
+
+const crypto = require( 'crypto' );
+const fs = require( 'fs' );
+const path = require( 'path' );
+const zlib = require( 'zlib' );
+
+// SHA-256 of axe-core 4.14.1's axe.min.js as released; a changed file stops the build.
+const AXE_SHA256 = '29348999450cdf2849a8e70b7912fc2da85a849da39c0d0d5394f51d4a9ed95c';
+const TAGS = [ 'wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice' ];
+
+if ( process.argv.length > 2 ) {
+	console.error( 'Usage: bin/build-rules (no arguments)' );
+	process.exit( 2 );
+}
+
+const root = path.resolve( __dirname, '..' );
+const axeFile = path.join( root, 'assets/vendor/axe/axe.min.js' );
+const outFile = path.join( root, 'data/rules.json' );
+
+/** `wcag143` gives 1.4.3, `wcag1410` gives 1.4.10; `wcag2a` and `wcag21aa` are levels and give null. */
+function criterion( tag ) {
+	const m = /^wcag(\d)(\d)(\d+)$/.exec( tag );
+	return m ? m[ 1 ] + '.' + m[ 2 ] + '.' + m[ 3 ] : null;
+}
+
+try {
+	const buffer = fs.readFileSync( axeFile );
+	const hash = crypto.createHash( 'sha256' ).update( buffer ).digest( 'hex' );
+	if ( hash !== AXE_SHA256 ) {
+		console.error( 'axe.min.js does not match the expected SHA-256 (' + hash + ').' );
+		process.exit( 1 );
+	}
+
+	const axe = require( axeFile );
+	const list = axe.getRules( TAGS ).slice().sort( ( a, b ) => ( a.ruleId < b.ruleId ? -1 : a.ruleId > b.ruleId ? 1 : 0 ) );
+	const rules = {};
+	for ( const rule of list ) {
+		rules[ rule.ruleId ] = {
+			help: rule.help,
+			helpUrl: rule.helpUrl,
+			wcag: ( rule.tags || [] ).map( criterion ).filter( Boolean ),
+		};
+	}
+
+	const out = {
+		axe: axe.version,
+		axe_gzip_bytes: zlib.gzipSync( buffer, { level: 9 } ).length,
+		rules,
+	};
+	fs.mkdirSync( path.dirname( outFile ), { recursive: true } );
+	fs.writeFileSync( outFile, JSON.stringify( out, null, 2 ) + '\n' );
+	console.log( 'Wrote ' + Object.keys( rules ).length + ' rules for axe-core ' + axe.version + '.' );
+} catch ( error ) {
+	console.error( 'build-rules failed: ' + error.message );
+	process.exit( 1 );
+}
