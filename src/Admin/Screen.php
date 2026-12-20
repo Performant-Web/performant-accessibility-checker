@@ -9,6 +9,7 @@ namespace Performant\AccessibilityChecker\Admin;
 
 use Performant\AccessibilityChecker\Lifecycle;
 use Performant\AccessibilityChecker\Rest;
+use Performant\AccessibilityChecker\Scan\State;
 use Performant\AccessibilityChecker\Status;
 
 /**
@@ -65,7 +66,91 @@ final class Screen {
 	public static function enqueue( string $suffix ): void {
 		if ( $suffix === self::$hook ) {
 			wp_enqueue_style( 'perfa11y-admin', plugins_url( 'assets/admin.css', PERFA11Y_FILE ), array(), PERFA11Y_VERSION );
+			wp_enqueue_script( 'perfa11y-admin', plugins_url( 'assets/admin.js', PERFA11Y_FILE ), array( 'wp-api-fetch' ), PERFA11Y_VERSION, true );
+			wp_add_inline_script( 'perfa11y-admin', 'window.perfa11yScan = ' . wp_json_encode( self::settings() ) . ';', 'before' );
 		}
+	}
+
+	/**
+	 * The frame timeout in milliseconds, held to 1,000 to 90,000.
+	 */
+	public static function frame_timeout(): int {
+		/**
+		 * Filters how long one page may take in the scan frame, in milliseconds.
+		 *
+		 * @param int $timeout Default 45000.
+		 */
+		return max( 1000, min( 90000, (int) apply_filters( 'perfa11y_frame_timeout', 45000 ) ) );
+	}
+
+	/**
+	 * What the script needs: the routes, the origin, the timeout, the state and its sentences.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private static function settings(): array {
+		$state = State::get();
+		$parts = wp_parse_url( home_url() );
+		$port  = isset( $parts['port'] ) ? ':' . $parts['port'] : '';
+		return array(
+			'namespace'  => Rest::NAMESPACE_,
+			'origin'     => ( $parts['scheme'] ?? 'http' ) . '://' . ( $parts['host'] ?? '' ) . $port,
+			'timeout'    => self::frame_timeout(),
+			'retryDelay' => 5000,
+			'user'       => get_current_user_id(),
+			'state'      => array(
+				'running' => State::running( $state ),
+				'stopped' => State::stopped( $state ),
+				'mine'    => get_current_user_id() === (int) ( $state['holder'] ?? 0 ),
+				'phase'   => $state['phase'] ?? 'none',
+			),
+			'text'       => array(
+				/* translators: %s: the error. */
+				'lost'     => __( 'The scan lost contact with the site: {1}.', 'performant-accessibility-checker' ),
+				'session'  => __( 'Your session has ended. Reload this page to continue the scan.', 'performant-accessibility-checker' ),
+				/* translators: %s: a page address. */
+				'store'    => __( 'The scan could not store a result for {1}.', 'performant-accessibility-checker' ),
+				'nothing'  => __( 'Nothing has changed since the last scan.', 'performant-accessibility-checker' ),
+				/* translators: %s: pages read so far. */
+				'listing'  => __( 'Listing pages: {1} read', 'performant-accessibility-checker' ),
+				/* translators: 1: pages done, 2: pages in the scan. */
+				'progress' => __( '{1} of {2} pages', 'performant-accessibility-checker' ),
+			),
+		);
+	}
+
+	/**
+	 * The buttons row (SPEC F7).
+	 */
+	private static function buttons(): void {
+		$state   = State::get();
+		$running = State::running( $state );
+		echo '<p class="perfa11y-actions">';
+		echo '<button type="button" class="button button-primary" data-perfa11y="scan-all"' . disabled( $running, true, false ) . '>' . esc_html__( 'Scan site', 'performant-accessibility-checker' ) . '</button> ';
+		if ( ! empty( $state['last']['finished'] ) ) {
+			echo '<button type="button" class="button" data-perfa11y="scan-changed"' . disabled( $running, true, false ) . '>' . esc_html__( 'Scan changed pages', 'performant-accessibility-checker' ) . '</button> ';
+		}
+		echo '<span class="perfa11y-progress" data-perfa11y="progress" role="status">' . esc_html( self::progress( $state ) ) . '</span> ';
+		echo '<button type="button" class="button" data-perfa11y="cancel"' . ( $running ? '' : ' hidden' ) . '>' . esc_html__( 'Cancel', 'performant-accessibility-checker' ) . '</button> ';
+		echo '<button type="button" class="button" data-perfa11y="resume" hidden>' . esc_html__( 'Resume', 'performant-accessibility-checker' ) . '</button>';
+		echo '</p><p class="perfa11y-notice" data-perfa11y="notice" role="alert"></p>';
+	}
+
+	/**
+	 * The progress sentence for a scan that is running.
+	 *
+	 * @param array<string,mixed> $state The state.
+	 */
+	private static function progress( array $state ): string {
+		if ( ! State::running( $state ) ) {
+			return '';
+		}
+		if ( 'inventory' === $state['phase'] ) {
+			/* translators: %d: pages read so far. */
+			return sprintf( __( 'Listing pages: %d read', 'performant-accessibility-checker' ), (int) $state['inventory_done'] );
+		}
+		/* translators: 1: pages done, 2: pages in the scan. */
+		return sprintf( __( '%1$d of %2$d pages', 'performant-accessibility-checker' ), (int) $state['done'], (int) $state['total'] );
 	}
 
 	/**
@@ -78,6 +163,9 @@ final class Screen {
 		echo '<div class="wrap perfa11y"><h1>' . esc_html__( 'Accessibility Checker', 'performant-accessibility-checker' ) . '</h1>';
 		self::header();
 		echo '<p class="perfa11y-limits">' . esc_html( Status::limits() ) . '</p>';
+		if ( ! ( is_multisite() && get_site_option( Lifecycle::CLEANED_OPTION ) ) ) {
+			self::buttons();
+		}
 		if ( ! ( is_multisite() && get_site_option( Lifecycle::CLEANED_OPTION ) ) ) {
 			self::tabs();
 			self::pages_tab();

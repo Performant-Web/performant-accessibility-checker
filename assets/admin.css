@@ -7,3 +7,6 @@
 .perfa11y .wp-list-table .column-status { width: 16em; }
 .perfa11y .wp-list-table .column-scanned { width: 12em; }
 .perfa11y .tablenav select { margin-right: 4px; }
+.perfa11y [hidden] {
+	display: none;
+}
