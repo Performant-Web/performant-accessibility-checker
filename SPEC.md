@@ -427,8 +427,6 @@ There are no transients and no scheduled events.
 | `POST /alt/decorative` (`ids`, `on`) | marks or unmarks up to 50 images | 400 `perfa11y_too_many`; ids that are not images, or that the user may not edit, are skipped and named in the answer |
 | `GET /fixes/alt-from-library/preview` | the preview (F6): `posts`, `images`, the first 50 `changes`, `on` | — |
 | `POST /fixes` (`fix`, `on`) | switches a fix on or off; a `fix` entry in the event log when the state changes | 400 `perfa11y_unknown_fix` |
-| `GET /fixes/alt-from-library/preview` | the preview (F6) | — |
-| `POST /fixes` (`fix`, `on`) | switches a fix | 400 `perfa11y_unknown_fix` |
 | `POST /settings` (`keep_data`) | the Keep data box | — |
 
 - **Hooks for developers** (public API, STANDARDS N7). Filters: `perfa11y_post_types` (what is listed); `perfa11y_skip_url` (address → true to leave it out); `perfa11y_max_pages`; `perfa11y_frame_timeout`; `perfa11y_capability`. Action: `perfa11y_page_scanned( int $page_id, string $scan_status, array $counters )`, fired after each stored outcome, with the page's four counters.
