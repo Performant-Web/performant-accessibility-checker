@@ -86,4 +86,4 @@
 	} else {
 		window.addEventListener( 'load', run );
 	}
-}() );
+} )();
