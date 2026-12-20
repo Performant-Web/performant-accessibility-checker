@@ -61,7 +61,7 @@ final class Rest {
 	 */
 	public static function register_routes(): void {
 		$routes = array(
-			'/scan'         => array(
+			'/scan'            => array(
 				'scan_start',
 				array(
 					'scope' => array(
@@ -71,10 +71,10 @@ final class Rest {
 					),
 				),
 			),
-			'/scan/step'    => array( 'scan_step', array() ),
-			'/scan/resume'  => array( 'scan_resume', array() ),
-			'/scan/cancel'  => array( 'scan_cancel', array() ),
-			'/scan/page'    => array(
+			'/scan/step'       => array( 'scan_step', array() ),
+			'/scan/resume'     => array( 'scan_resume', array() ),
+			'/scan/cancel'     => array( 'scan_cancel', array() ),
+			'/scan/page'       => array(
 				'scan_page',
 				array(
 					'id' => array(
@@ -83,7 +83,7 @@ final class Rest {
 					),
 				),
 			),
-			'/scan/result'  => array(
+			'/scan/result'     => array(
 				'scan_result',
 				array(
 					'id'    => array(
@@ -93,7 +93,20 @@ final class Rest {
 					'token' => array( 'type' => 'string' ),
 				),
 			),
-			'/rules/ignore' => array(
+			'/findings/ignore' => array(
+				'findings_ignore',
+				array(
+					'id' => array(
+						'type'     => 'integer',
+						'required' => true,
+					),
+					'on' => array(
+						'type'     => 'boolean',
+						'required' => true,
+					),
+				),
+			),
+			'/rules/ignore'    => array(
 				'rules_ignore',
 				array(
 					'rule' => array(
@@ -385,6 +398,36 @@ final class Rest {
 				'rule'  => $rule,
 				'on'    => $on,
 				'pages' => Findings::ignore_rule( $rule, $on ),
+			)
+		);
+	}
+
+	/**
+	 * POST /findings/ignore: ignore one finding on its page, or stop (SPEC F4).
+	 *
+	 * @param WP_REST_Request $request The request.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function findings_ignore( WP_REST_Request $request ) {
+		$gate = self::cleaned();
+		if ( $gate ) {
+			return $gate;
+		}
+		$id      = (int) $request['id'];
+		$finding = Findings::find( $id );
+		if ( ! $finding ) {
+			return self::error( 'perfa11y_no_finding', 404, __( 'This finding is no longer in the list.', 'performant-accessibility-checker' ) );
+		}
+		if ( in_array( $finding['rule'], Findings::ignored_rules(), true ) ) {
+			return self::error( 'perfa11y_rule_ignored', 409, __( 'This rule is ignored everywhere. Stop ignoring it on the Issues tab.', 'performant-accessibility-checker' ) );
+		}
+		$on = (bool) $request['on'];
+		return new WP_REST_Response(
+			array(
+				'id'       => $id,
+				'on'       => $on,
+				'counters' => Findings::ignore_one( $id, $on ),
 			)
 		);
 	}

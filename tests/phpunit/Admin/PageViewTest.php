@@ -1,0 +1,153 @@
+<?php
+/**
+ * The page view (SPEC F4).
+ *
+ * @package Performant\AccessibilityChecker
+ */
+
+namespace Performant\AccessibilityChecker\Tests\Admin;
+
+use Performant\AccessibilityChecker\Admin\PageView;
+use Performant\AccessibilityChecker\Lifecycle;
+use WP_UnitTestCase;
+
+// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
+
+/**
+ * Covers PageView.
+ */
+class PageViewTest extends WP_UnitTestCase {
+
+	public function set_up() {
+		parent::set_up();
+		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
+		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
+		Lifecycle::ensure_tables();
+		$this->clear();
+	}
+
+	public function tear_down() {
+		$this->clear();
+		$_GET = array();
+		delete_option( 'perfa11y_ignored_rules' );
+		parent::tear_down();
+	}
+
+	private function clear(): void {
+		global $wpdb;
+		$wpdb->query( 'DELETE FROM ' . Lifecycle::table( 'pages' ) );
+		$wpdb->query( 'DELETE FROM ' . Lifecycle::table( 'findings' ) );
+	}
+
+	private function page( string $status = 'ok', string $detail = '' ): int {
+		global $wpdb;
+		$wpdb->insert(
+			Lifecycle::table( 'pages' ),
+			array(
+				'url_hash'    => md5( $status . $detail ),
+				'url'         => 'https://example.org/' . $status,
+				'scan_status' => $status,
+				'scan_detail' => $detail,
+				'scanned'     => gmdate( 'Y-m-d H:i:s' ),
+			)
+		);
+		return (int) $wpdb->insert_id;
+	}
+
+	private function finding( int $page, string $rule, string $kind = 'issue', int $impact = 2, int $ignored = 0, string $samples = '[]' ): void {
+		global $wpdb;
+		$wpdb->insert(
+			Lifecycle::table( 'findings' ),
+			array(
+				'page_id'  => $page,
+				'rule'     => $rule,
+				'kind'     => $kind,
+				'impact'   => $impact,
+				'elements' => 1,
+				'samples'  => $samples,
+				'ignored'  => $ignored,
+			)
+		);
+	}
+
+	private function html( int $id ): string {
+		$_GET = array(
+			'view' => 'page',
+			'id'   => (string) $id,
+		);
+		ob_start();
+		PageView::render();
+		return (string) ob_get_clean();
+	}
+
+	public function test_a_sample_is_printed_as_text(): void {
+		$page    = $this->page();
+		$samples = wp_json_encode(
+			array(
+				array(
+					'target'  => 'img',
+					'html'    => '<img src=x onerror=alert(1)>',
+					'summary' => 'Fix it',
+				),
+			)
+		);
+		$this->finding( $page, 'image-alt', 'issue', 3, 0, $samples );
+		$html = $this->html( $page );
+		$this->assertStringContainsString( '&lt;img src=x onerror=alert(1)&gt;', $html );
+		$this->assertStringNotContainsString( '<img', $html );
+	}
+
+	public function test_a_timeout_row_shows_the_reason_and_no_findings(): void {
+		$page = $this->page( 'timeout' );
+		$this->finding( $page, 'image-alt' );
+		$html = $this->html( $page );
+		$this->assertStringContainsString( 'No answer', $html );
+		$this->assertStringContainsString( 'Common causes', $html );
+		$this->assertStringNotContainsString( 'perfa11y-finding', $html );
+	}
+
+	public function test_an_ok_row_without_findings_says_so(): void {
+		$this->assertStringContainsString( 'The automated checks found nothing on this page.', $this->html( $this->page() ) );
+	}
+
+	public function test_findings_are_ordered_issues_first_then_impact_then_rule(): void {
+		$page = $this->page();
+		$this->finding( $page, 'color-contrast', 'review', 4 );
+		$this->finding( $page, 'label', 'issue', 2 );
+		$this->finding( $page, 'link-name', 'issue', 3 );
+		$this->finding( $page, 'image-alt', 'issue', 3 );
+		preg_match_all( '/<section class="perfa11y-finding" data-rule="([^"]+)"/', $this->html( $page ), $m );
+		$this->assertSame( array( 'image-alt', 'link-name', 'label', 'color-contrast' ), $m[1] );
+	}
+
+	public function test_a_rule_ignored_everywhere_has_no_button(): void {
+		update_option( 'perfa11y_ignored_rules', array( 'label' ) );
+		$page = $this->page();
+		$this->finding( $page, 'label', 'issue', 2, 1 );
+		$this->finding( $page, 'image-alt', 'issue', 3, 1 );
+		$html = $this->html( $page );
+		$this->assertStringContainsString( 'Ignored (2)', $html );
+		$this->assertStringContainsString( 'Ignored everywhere', $html );
+		$this->assertSame( 1, substr_count( $html, 'perfa11y-ignore-finding' ) );
+		$this->assertStringContainsString( 'Stop ignoring', $html );
+	}
+
+	public function test_an_unknown_id(): void {
+		$this->assertStringContainsString( 'This page is no longer in the list.', $this->html( 999999 ) );
+	}
+
+	public function test_rendering_stays_within_ten_queries(): void {
+		$page = $this->page();
+		$this->finding( $page, 'label' );
+		$this->finding( $page, 'image-alt', 'issue', 3, 1 );
+		$count = 0;
+		$tally = static function ( $sql ) use ( &$count ) {
+			++$count;
+			return $sql;
+		};
+		add_filter( 'query', $tally );
+		$this->html( $page );
+		remove_filter( 'query', $tally );
+		$this->assertLessThanOrEqual( 10, $count );
+	}
+}

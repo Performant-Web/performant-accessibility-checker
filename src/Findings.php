@@ -184,4 +184,78 @@ final class Findings {
 		Events::record( $on ? 'ignore' : 'unignore', array( 'rule' => $rule ) );
 		return $count;
 	}
+
+	/**
+	 * One finding by id, or null.
+	 *
+	 * @param int $id The finding row.
+	 * @return array<string,mixed>|null
+	 */
+	public static function find( int $id ): ?array {
+		global $wpdb;
+		$table = Lifecycle::table( 'findings' );
+		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $id ), ARRAY_A );
+		return is_array( $row ) ? $row : null;
+	}
+
+	/**
+	 * Every finding of a page in the view's order: not ignored first, issues before reviews, highest impact, rule id.
+	 *
+	 * @param int $page_id The page row.
+	 * @return array<int,array{id:int,rule:string,kind:string,impact:int,elements:int,samples:array<int,array<string,string>>,ignored:bool}>
+	 */
+	public static function for_page( int $page_id ): array {
+		global $wpdb;
+		$table = Lifecycle::table( 'findings' );
+		$rows  = (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, rule, kind, impact, elements, samples, ignored FROM {$table} WHERE page_id = %d
+				ORDER BY ignored ASC, kind = 'review' ASC, impact DESC, rule ASC",
+				$page_id
+			),
+			ARRAY_A
+		);
+		$out   = array();
+		foreach ( $rows as $row ) {
+			$samples = json_decode( (string) $row['samples'], true );
+			$out[]   = array(
+				'id'       => (int) $row['id'],
+				'rule'     => (string) $row['rule'],
+				'kind'     => (string) $row['kind'],
+				'impact'   => (int) $row['impact'],
+				'elements' => (int) $row['elements'],
+				'samples'  => is_array( $samples ) ? array_values( array_filter( $samples, 'is_array' ) ) : array(),
+				'ignored'  => 1 === (int) $row['ignored'],
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Ignore one finding on its page, or stop, and recount that page (SPEC F4).
+	 * Setting the state it already has changes nothing and writes no event.
+	 *
+	 * @param int  $id The finding row.
+	 * @param bool $on Ignore, or stop ignoring.
+	 * @return array{issues:int,reviews:int,elements:int,worst:int}|null The page's counters; null when there is no such finding.
+	 */
+	public static function ignore_one( int $id, bool $on ): ?array {
+		global $wpdb;
+		$finding = self::find( $id );
+		if ( ! $finding ) {
+			return null;
+		}
+		$page_id = (int) $finding['page_id'];
+		if ( ( 1 === (int) $finding['ignored'] ) !== $on ) {
+			$wpdb->update( Lifecycle::table( 'findings' ), array( 'ignored' => $on ? 1 : 0 ), array( 'id' => $id ) );
+			Events::record(
+				$on ? 'ignore' : 'unignore',
+				array(
+					'rule' => (string) $finding['rule'],
+					'page' => $page_id,
+				)
+			);
+		}
+		return self::recount( $page_id );
+	}
 }

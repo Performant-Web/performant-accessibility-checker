@@ -256,6 +256,14 @@ class RestTest extends WP_UnitTestCase {
 			array( 'POST', '/scan/result', array( 'id' => 1 ) ),
 			array( 'GET', '/status', array() ),
 			array( 'POST', '/rules/ignore', $ignore ),
+			array(
+				'POST',
+				'/findings/ignore',
+				array(
+					'id' => 1,
+					'on' => true,
+				),
+			),
 		);
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
 		foreach ( $routes as $r ) {
@@ -331,5 +339,66 @@ class RestTest extends WP_UnitTestCase {
 
 		update_site_option( Lifecycle::CLEANED_OPTION, 1 );
 		$this->assertSame( 409, $this->call( 'POST', '/rules/ignore', $this->ignore( 'image-alt', false ) )->get_status() );
+	}
+
+	public function test_findings_ignore_answers_404_409_and_200(): void {
+		global $wpdb;
+		$none = $this->call(
+			'POST',
+			'/findings/ignore',
+			array(
+				'id' => 999999,
+				'on' => true,
+			)
+		);
+		$this->assertSame( 404, $none->get_status() );
+		$this->assertSame( 'perfa11y_no_finding', $none->as_error()->get_error_code() );
+
+		$wpdb->insert(
+			Lifecycle::table( 'pages' ),
+			array(
+				'url_hash' => md5( 'fi' ),
+				'url'      => 'https://example.org/fi',
+			)
+		);
+		$page = (int) $wpdb->insert_id;
+		\Performant\AccessibilityChecker\Findings::replace(
+			$page,
+			array(
+				array(
+					'rule'     => 'label',
+					'kind'     => 'issue',
+					'impact'   => 2,
+					'elements' => 1,
+					'samples'  => array(),
+				),
+			)
+		);
+		$id = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . Lifecycle::table( 'findings' ) . ' WHERE page_id = %d', $page ) );
+		$ok = $this->call(
+			'POST',
+			'/findings/ignore',
+			array(
+				'id' => $id,
+				'on' => true,
+			)
+		);
+		$this->assertSame( 200, $ok->get_status() );
+		$this->assertSame( 0, $ok->get_data()['counters']['issues'] );
+
+		update_option( 'perfa11y_ignored_rules', array( 'label' ) );
+		foreach ( array( true, false ) as $on ) {
+			$blocked = $this->call(
+				'POST',
+				'/findings/ignore',
+				array(
+					'id' => $id,
+					'on' => $on,
+				)
+			);
+			$this->assertSame( 409, $blocked->get_status() );
+			$this->assertSame( 'perfa11y_rule_ignored', $blocked->as_error()->get_error_code() );
+		}
+		delete_option( 'perfa11y_ignored_rules' );
 	}
 }

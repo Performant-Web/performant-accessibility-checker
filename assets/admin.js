@@ -314,7 +314,31 @@
 		}
 	}
 
+	// F4: Ignore on this page / Stop ignoring, for one finding.
+	async function ignoreFinding( button ) {
+		button.disabled = true;
+		say( notice, '' );
+		try {
+			await request( '/findings/ignore', 'POST', {
+				id: parseInt( button.dataset.id, 10 ),
+				on: button.dataset.on === '1',
+			} );
+			window.location.reload();
+		} catch ( error ) {
+			say(
+				notice,
+				String( ( error && ( error.message || error.code ) ) || error )
+			);
+			button.disabled = false;
+		}
+	}
+
 	document.addEventListener( 'click', ( event ) => {
+		const one = event.target.closest( '.perfa11y-ignore-finding' );
+		if ( one ) {
+			ignoreFinding( one );
+			return;
+		}
 		const ignore = event.target.closest( '.perfa11y-ignore-rule' );
 		if ( ignore ) {
 			ignoreRule( ignore );

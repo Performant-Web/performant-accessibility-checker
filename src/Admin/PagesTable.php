@@ -254,7 +254,19 @@ final class PagesTable extends WP_List_Table {
 			$out .= '<br><span class="perfa11y-title">' . esc_html( $title ) . '</span>';
 		}
 		$open    = '<a href="' . esc_url( $item['url'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Open page', 'performant-accessibility-checker' ) . '</a>';
-		$actions = array( 'open' => $open );
+		$view    = add_query_arg(
+			array(
+				'page' => Screen::SLUG,
+				'tab'  => 'pages',
+				'view' => 'page',
+				'id'   => (int) $item['id'],
+			),
+			admin_url( 'tools.php' )
+		);
+		$actions = array(
+			'view' => '<a href="' . esc_url( $view ) . '">' . esc_html__( 'View findings', 'performant-accessibility-checker' ) . '</a>',
+			'open' => $open,
+		);
 		if ( ! State::running() ) {
 			$actions['scan'] = '<a href="#" class="perfa11y-scan-page" data-id="' . esc_attr( (string) (int) $item['id'] ) . '">' . esc_html__( 'Scan this page', 'performant-accessibility-checker' ) . '</a>';
 		}
@@ -272,7 +284,7 @@ final class PagesTable extends WP_List_Table {
 		if ( ! empty( $item['scanned'] ) && $item['modified'] > $item['scanned'] ) {
 			$out .= '<br><em>' . esc_html__( 'Changed since scan', 'performant-accessibility-checker' ) . '</em>';
 		}
-		$reason = $this->reason( $item );
+		$reason = self::reason( $item );
 		return '' === $reason ? $out : $out . '<br><span class="perfa11y-reason">' . esc_html( $reason ) . '</span>';
 	}
 
@@ -281,7 +293,7 @@ final class PagesTable extends WP_List_Table {
 	 *
 	 * @param array<string,mixed> $item The row.
 	 */
-	private function reason( array $item ): string {
+	public static function reason( array $item ): string {
 		$detail = (string) ( $item['scan_detail'] ?? '' );
 		switch ( $item['scan_status'] ) {
 			case 'timeout':
@@ -294,6 +306,30 @@ final class PagesTable extends WP_List_Table {
 				return sprintf( __( 'It sends visitors to %s.', 'performant-accessibility-checker' ), $detail );
 			case 'failed':
 				return $detail;
+			default:
+				return '';
+		}
+	}
+
+	/**
+	 * What to do about a page that is not `ok` (SPEC F3), empty when there is nothing to do.
+	 *
+	 * @param string $status The scan status.
+	 */
+	public static function fix( string $status ): string {
+		switch ( $status ) {
+			case 'timeout':
+				return sprintf(
+					/* translators: %d: seconds. */
+					__( 'No answer from this page within %d seconds. Common causes: a caching or speed plugin served a stored copy or held back scripts (exclude addresses that contain perfa11y_scan); the site forbids showing its pages in a frame (X-Frame-Options: DENY or a frame-ancestors rule); the theme does not call wp_footer().', 'performant-accessibility-checker' ),
+					(int) ( Screen::frame_timeout() / 1000 )
+				);
+			case 'http':
+				return __( 'Open the page in a private window to see what visitors get.', 'performant-accessibility-checker' );
+			case 'redirect':
+				return __( 'This address sends visitors elsewhere, so there is nothing to scan here.', 'performant-accessibility-checker' );
+			case 'failed':
+				return __( 'Scan this page again. If it fails again, copy the diagnostics and ask for help.', 'performant-accessibility-checker' );
 			default:
 				return '';
 		}

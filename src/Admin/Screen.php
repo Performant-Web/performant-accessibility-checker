@@ -169,7 +169,9 @@ final class Screen {
 		if ( ! ( is_multisite() && get_site_option( Lifecycle::CLEANED_OPTION ) ) ) {
 			$tab = self::tab();
 			self::tabs( $tab );
-			if ( 'pages' === $tab ) {
+			if ( 'pages' === $tab && PageView::requested() ) {
+				PageView::render();
+			} elseif ( 'pages' === $tab ) {
 				self::pages_tab();
 			} else {
 				IssuesTab::render();
