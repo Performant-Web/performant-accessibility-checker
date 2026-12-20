@@ -23,6 +23,7 @@ const REST: string[] = [
 	'/performant-a11y/v1/fixes',
 	'/performant-a11y/v1/findings/ignore',
 	'/performant-a11y/v1/rules/ignore',
+	'/performant-a11y/v1/settings',
 	'/performant-a11y/v1/status',
 ];
 const AJAX: string[] = [];
@@ -55,7 +56,7 @@ test.describe( 'Org pain suite: our entry points', () => {
 		} ) );
 		const anonymous = await playwright.request.newContext( { baseURL } );
 		for ( const { route, method } of calls ) {
-			const options = { data: { scope: 'all', id: 1, alt: 'x', ids: [ 1 ], on: true, rule: 'x', fix: 'alt-from-library' } };
+			const options = { data: { scope: 'all', id: 1, alt: 'x', ids: [ 1 ], on: true, rule: 'x', keep_data: true, fix: 'alt-from-library' } };
 			const anon = await anonymous.fetch( rest( route ), { method, ...options } );
 			expect( anon.status(), `${ method } ${ route } logged out` ).toBe( 401 );
 			// The administrator's cookie without X-WP-Nonce runs as logged out.

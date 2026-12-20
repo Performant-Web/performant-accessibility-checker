@@ -105,32 +105,35 @@ final class Screen {
 				'phase'   => $state['phase'] ?? 'none',
 			),
 			'text'       => array(
-				/* translators: %s: the error. */
-				'lost'     => __( 'The scan lost contact with the site: {1}.', 'performant-accessibility-checker' ),
-				'session'  => __( 'Your session has ended. Reload this page to continue the scan.', 'performant-accessibility-checker' ),
-				'ended'    => __( 'Your session has ended. Reload this page to continue.', 'performant-accessibility-checker' ),
-				/* translators: %s: a page address. */
-				'store'    => __( 'The scan could not store a result for {1}.', 'performant-accessibility-checker' ),
-				'nothing'  => __( 'Nothing has changed since the last scan.', 'performant-accessibility-checker' ),
-				/* translators: %s: pages read so far. */
-				'listing'  => __( 'Listing pages: {1} read', 'performant-accessibility-checker' ),
-				/* translators: 1: pages done, 2: pages in the scan. */
-				'progress' => __( '{1} of {2} pages', 'performant-accessibility-checker' ),
-				/* translators: %s: pages read so far. */
-				'read'     => __( '{1} read', 'performant-accessibility-checker' ),
-				'saved'    => __( 'Saved.', 'performant-accessibility-checker' ),
-				'undo'     => __( 'Undo', 'performant-accessibility-checker' ),
-				/* translators: %s: a file name. */
-				'undone'   => __( 'Alt text removed for {1}.', 'performant-accessibility-checker' ),
-				/* translators: %s: a file name. */
-				'savedFor' => __( 'Saved alt text for {1}.', 'performant-accessibility-checker' ),
-				/* translators: %s: a number of images. */
-				'marked'   => __( 'Updated {1} images.', 'performant-accessibility-checker' ),
-				/* translators: %s: file names. */
-				'skipped'  => __( 'Not changed: {1}.', 'performant-accessibility-checker' ),
-				'ticked'   => __( 'Tick at least one image first.', 'performant-accessibility-checker' ),
-				'fixError' => __( 'The fix was not changed: {1}', 'performant-accessibility-checker' ),
-				'altError' => __( 'The change was not saved: {1}', 'performant-accessibility-checker' ),
+				/* translators: {1}: the error. */
+				'lost'      => __( 'The scan lost contact with the site: {1}.', 'performant-accessibility-checker' ),
+				'session'   => __( 'Your session has ended. Reload this page to continue the scan.', 'performant-accessibility-checker' ),
+				'ended'     => __( 'Your session has ended. Reload this page to continue.', 'performant-accessibility-checker' ),
+				/* translators: {1}: a page address. */
+				'store'     => __( 'The scan could not store a result for {1}.', 'performant-accessibility-checker' ),
+				'nothing'   => __( 'Nothing has changed since the last scan.', 'performant-accessibility-checker' ),
+				/* translators: {1}: pages read so far. */
+				'listing'   => __( 'Listing pages: {1} read', 'performant-accessibility-checker' ),
+				/* translators: {1}: pages done, {2}: pages in the scan. */
+				'progress'  => __( '{1} of {2} pages', 'performant-accessibility-checker' ),
+				/* translators: {1}: pages read so far. */
+				'read'      => __( '{1} read', 'performant-accessibility-checker' ),
+				'saved'     => __( 'Saved.', 'performant-accessibility-checker' ),
+				'undo'      => __( 'Undo', 'performant-accessibility-checker' ),
+				/* translators: {1}: a file name. */
+				'undone'    => __( 'Alt text removed for {1}.', 'performant-accessibility-checker' ),
+				/* translators: {1}: a file name. */
+				'savedFor'  => __( 'Saved alt text for {1}.', 'performant-accessibility-checker' ),
+				/* translators: {1}: a number of images. */
+				'marked'    => __( 'Updated {1} images.', 'performant-accessibility-checker' ),
+				/* translators: {1}: file names. */
+				'skipped'   => __( 'Not changed: {1}.', 'performant-accessibility-checker' ),
+				'ticked'    => __( 'Tick at least one image first.', 'performant-accessibility-checker' ),
+				'fixError'  => __( 'The fix was not changed: {1}', 'performant-accessibility-checker' ),
+				'keepError' => __( 'The setting was not saved: {1}', 'performant-accessibility-checker' ),
+				'copied'    => __( 'Copied.', 'performant-accessibility-checker' ),
+				'copyKeys'  => __( 'Press Ctrl+C (Cmd+C on a Mac) to copy.', 'performant-accessibility-checker' ),
+				'altError'  => __( 'The change was not saved: {1}', 'performant-accessibility-checker' ),
 			),
 		);
 	}
@@ -183,8 +186,6 @@ final class Screen {
 		echo '<p class="perfa11y-limits">' . esc_html( Status::limits() ) . '</p>';
 		if ( ! ( is_multisite() && get_site_option( Lifecycle::CLEANED_OPTION ) ) ) {
 			self::buttons();
-		}
-		if ( ! ( is_multisite() && get_site_option( Lifecycle::CLEANED_OPTION ) ) ) {
 			$tab = self::tab();
 			self::tabs( $tab );
 			if ( 'pages' === $tab && PageView::requested() ) {
@@ -198,6 +199,7 @@ final class Screen {
 			} else {
 				IssuesTab::render();
 			}
+			Foot::render();
 		}
 		echo '</div>';
 	}

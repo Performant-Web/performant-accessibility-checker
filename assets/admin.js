@@ -567,6 +567,40 @@
 			button.addEventListener( 'click', () => switchFix( button ) )
 		);
 
+	// F7 the foot: Keep data, and Copy diagnostics.
+	const keepBox = $( 'keep-data' );
+	if ( keepBox ) {
+		keepBox.addEventListener( 'change', async () => {
+			const wanted = keepBox.checked;
+			const live = $( 'foot-live' );
+			try {
+				await request( '/settings', 'POST', { keep_data: wanted } );
+				say( live, text.saved );
+			} catch ( error ) {
+				keepBox.checked = ! wanted;
+				say(
+					live,
+					fill( text.keepError, [ ( error && error.message ) || '' ] )
+				);
+			}
+		} );
+	}
+	const copyButton = $( 'copy-diagnostics' );
+	if ( copyButton ) {
+		copyButton.addEventListener( 'click', async () => {
+			const box = document.getElementById( 'perfa11y-diagnostics' );
+			const live = $( 'foot-live' );
+			try {
+				await window.navigator.clipboard.writeText( box.value );
+				say( live, text.copied );
+			} catch {
+				box.focus();
+				box.select();
+				say( live, text.copyKeys );
+			}
+		} );
+	}
+
 	const state = cfg.state;
 	if ( state.running ) {
 		if ( state.mine ) {
