@@ -29,6 +29,7 @@ final class Plugin {
 		self::$booted = true;
 
 		Lifecycle::register();
+		Fixes\Registry::boot();
 		Scan\Request::init();
 		Rest::init();
 		Admin\Screen::init();
