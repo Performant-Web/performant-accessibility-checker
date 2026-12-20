@@ -242,6 +242,37 @@ class RestTest extends WP_UnitTestCase {
 		$this->assertSame( 200, $this->call( 'GET', '/status' )->get_status() );
 	}
 
+	public function test_cleaned_blocks_the_alt_routes_and_writes_nothing(): void {
+		$id = self::factory()->attachment->create_upload_object( DIR_TESTDATA . '/images/canola.jpg' );
+		update_site_option( Lifecycle::CLEANED_OPTION, 1 );
+		$calls = array(
+			array(
+				'POST',
+				'/alt',
+				array(
+					'id'  => $id,
+					'alt' => 'Kettle',
+				),
+			),
+			array( 'DELETE', '/alt/' . $id, array() ),
+			array(
+				'POST',
+				'/alt/decorative',
+				array(
+					'ids' => array( $id ),
+					'on'  => true,
+				),
+			),
+		);
+		foreach ( $calls as $c ) {
+			$response = $this->call( ...$c );
+			$this->assertSame( 409, $response->get_status(), $c[1] );
+			$this->assertSame( 'perfa11y_cleaned', $response->as_error()->get_error_code() );
+		}
+		$this->assertSame( '', (string) get_post_meta( $id, '_wp_attachment_image_alt', true ) );
+		$this->assertSame( '', (string) get_post_meta( $id, '_perfa11y_decorative', true ) );
+	}
+
 	public function test_capability_and_logged_out(): void {
 		$ignore = array(
 			'rule' => 'image-alt',
@@ -255,6 +286,23 @@ class RestTest extends WP_UnitTestCase {
 			array( 'POST', '/scan/page', array( 'id' => 1 ) ),
 			array( 'POST', '/scan/result', array( 'id' => 1 ) ),
 			array( 'GET', '/status', array() ),
+			array(
+				'POST',
+				'/alt',
+				array(
+					'id'  => 1,
+					'alt' => 'x',
+				),
+			),
+			array( 'DELETE', '/alt/1', array() ),
+			array(
+				'POST',
+				'/alt/decorative',
+				array(
+					'ids' => array( 1 ),
+					'on'  => true,
+				),
+			),
 			array( 'POST', '/rules/ignore', $ignore ),
 			array(
 				'POST',
