@@ -253,11 +253,23 @@ final class Lifecycle {
 	}
 
 	/**
+	 * What uninstall does for the current site, for `cleanup --network` (SPEC F7, §14).
+	 *
+	 * @return string The database error, or '' when the site was cleaned.
+	 */
+	public static function cleanup_site(): string {
+		$error = '';
+		self::remove_site_data( true, $error );
+		return $error;
+	}
+
+	/**
 	 * Remove what we stored on the current site.
 	 *
-	 * @param bool $honour_keep_data Whether this site's "Keep data" applies.
+	 * @param bool   $honour_keep_data Whether this site's "Keep data" applies.
+	 * @param string $error           Set to the database error of a failed DROP TABLE.
 	 */
-	private static function remove_site_data( bool $honour_keep_data ): void {
+	private static function remove_site_data( bool $honour_keep_data, string &$error = '' ): void {
 		global $wpdb;
 		$keep = $honour_keep_data && (bool) get_option( 'perfa11y_keep_data' );
 
@@ -267,6 +279,9 @@ final class Lifecycle {
 			foreach ( self::TABLES as $name ) {
 				$table = self::table( $name );
 				$wpdb->query( 'DROP TABLE IF EXISTS `' . esc_sql( $table ) . '`' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Our own table name.
+				if ( '' !== $wpdb->last_error && '' === $error ) {
+					$error = $wpdb->last_error;
+				}
 			}
 			foreach ( self::META_KEPT_WITH_KEEP_DATA as $key ) {
 				delete_post_meta_by_key( $key );

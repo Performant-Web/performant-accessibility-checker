@@ -193,4 +193,11 @@ class CliTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( $sorted, $seen );
 	}
+
+	public function test_cleanup_without_network_or_on_a_single_site_is_an_argument_error(): void {
+		$this->assertIsString( Cli::cleanup_error( array() ) );
+		if ( ! is_multisite() ) {
+			$this->assertIsString( Cli::cleanup_error( array( 'network' => true ) ) );
+		}
+	}
 }

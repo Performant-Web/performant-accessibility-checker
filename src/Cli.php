@@ -124,6 +124,84 @@ final class Cli {
 	}
 
 	/**
+	 * Removes the plugin's data from every site of a network, as uninstall would (SPEC §14).
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--network]
+	 * : Required. Multisite only.
+	 *
+	 * @when after_wp_load
+	 *
+	 * @param array<int,string>    $args  Positional arguments (none).
+	 * @param array<string,string> $assoc Flags.
+	 */
+	public function cleanup( $args, $assoc ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter
+		$error = self::cleanup_error( $assoc );
+		if ( null !== $error ) {
+			\WP_CLI::error( $error, 2 );
+		}
+		$done = self::cleanup_network();
+		foreach ( $done['failed'] as $id => $why ) {
+			\WP_CLI::warning( "Site {$id}: {$why}" );
+		}
+		if ( $done['failed'] ) {
+			\WP_CLI::error( sprintf( '%1$d of %2$d sites could not be cleaned.', count( $done['failed'] ), count( $done['failed'] ) + count( $done['cleaned'] ) ), 1 );
+		}
+		\WP_CLI::success( sprintf( "Removed the plugin's data from %d sites.", count( $done['cleaned'] ) ) );
+	}
+
+	/**
+	 * The exit-2 error for `cleanup` without --network or off a network, else null.
+	 *
+	 * @param array<string,mixed> $assoc The flags.
+	 */
+	public static function cleanup_error( array $assoc ): ?string {
+		return empty( $assoc['network'] ) || ! is_multisite() ? 'cleanup needs --network and a multisite network.' : null;
+	}
+
+	/**
+	 * The walk of `cleanup --network`: 100 sites at a time. Sets the network option only when every site succeeded.
+	 *
+	 * @return array{cleaned:array<int,int>,failed:array<int,string>} Cleaned ids, and failed ids with their error.
+	 */
+	public static function cleanup_network(): array {
+		$out    = array(
+			'cleaned' => array(),
+			'failed'  => array(),
+		);
+		$offset = 0;
+		$more   = true;
+		while ( $more ) {
+			$ids = get_sites(
+				array(
+					'fields'  => 'ids',
+					'number'  => 100,
+					'offset'  => $offset,
+					'orderby' => 'blog_id',
+					'order'   => 'ASC',
+				)
+			);
+			foreach ( $ids as $id ) {
+				switch_to_blog( (int) $id );
+				$error = Lifecycle::cleanup_site();
+				restore_current_blog();
+				if ( '' === $error ) {
+					$out['cleaned'][] = (int) $id;
+				} else {
+					$out['failed'][ (int) $id ] = $error;
+				}
+			}
+			$offset += 100;
+			$more    = 100 === count( $ids );
+		}
+		if ( ! $out['failed'] ) {
+			update_site_option( Lifecycle::CLEANED_OPTION, 1 );
+		}
+		return $out;
+	}
+
+	/**
 	 * The argument check, then the tables: the exit code is 2 for a wrong argument, 1 for missing tables.
 	 *
 	 * @param array<string,mixed> $assoc The flags.

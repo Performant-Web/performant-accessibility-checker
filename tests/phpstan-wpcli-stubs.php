@@ -9,6 +9,8 @@ namespace {
 	class WP_CLI {
 		public static function add_command( string $name, $callable ): void {}
 		public static function line( string $text = '' ): void {}
+		public static function warning( string $text ): void {}
+		public static function success( string $text ): void {}
 		public static function error( string $text, int $code = 1 ): void {}
 	}
 }
