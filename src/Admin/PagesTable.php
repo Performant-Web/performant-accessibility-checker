@@ -12,6 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 use Performant\AccessibilityChecker\Lifecycle;
+use Performant\AccessibilityChecker\Scan\State;
 use WP_List_Table;
 
 if ( ! class_exists( 'WP_List_Table' ) ) {
@@ -252,8 +253,12 @@ final class PagesTable extends WP_List_Table {
 		if ( '' !== $title ) {
 			$out .= '<br><span class="perfa11y-title">' . esc_html( $title ) . '</span>';
 		}
-		$open = '<a href="' . esc_url( $item['url'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Open page', 'performant-accessibility-checker' ) . '</a>';
-		return $out . $this->row_actions( array( 'open' => $open ) );
+		$open    = '<a href="' . esc_url( $item['url'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Open page', 'performant-accessibility-checker' ) . '</a>';
+		$actions = array( 'open' => $open );
+		if ( ! State::running() ) {
+			$actions['scan'] = '<a href="#" class="perfa11y-scan-page" data-id="' . esc_attr( (string) (int) $item['id'] ) . '">' . esc_html__( 'Scan this page', 'performant-accessibility-checker' ) . '</a>';
+		}
+		return $out . $this->row_actions( $actions );
 	}
 
 	/**
