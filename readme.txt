@@ -17,9 +17,16 @@ Performant Accessibility Checker is in development and not yet released.
 
 This plugin bundles axe-core 4.14.1 (Deque Systems, MPL 2.0), unmodified, in `assets/vendor/axe/` with its LICENSE file. It is served from your own site. The source is at https://github.com/dequelabs/axe-core, tag `v4.14.1`.
 
+== Frequently Asked Questions ==
+
+= Is there a WP-CLI command? =
+
+Yes, three that read the results: `wp performant-a11y status`, `wp performant-a11y pages` and `wp performant-a11y list`. The last two take `--format=table|json|csv`. There is no scan command: a scan needs a browser. Run it from Tools → Accessibility Checker.
+
 == Changelog ==
 
 = 0.1.0 =
+* WP-CLI: `wp performant-a11y status`, `pages` and `list` print the results, with CSV and JSON.
 * In development. Creates its two tables on activation and removes them on uninstall (unless "Keep data" is on).
 * Each of the 26 most common checks has its own title, the problem a visitor meets, and where in WordPress to fix it. Every other check shows axe-core's own description and a link to its explanation.
 * Scan site, Scan changed pages, Cancel and Resume on the screen, and "Scan this page" on the Pages tab: the scan runs in your browser, one page of your own site at a time.

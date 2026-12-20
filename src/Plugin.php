@@ -34,6 +34,9 @@ final class Plugin {
 		Rest::init();
 		Admin\Screen::init();
 		Status\Diagnostics::register();
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			\WP_CLI::add_command( 'performant-a11y', Cli::class );
+		}
 
 		/**
 		 * Fires once the plugin has booted.
