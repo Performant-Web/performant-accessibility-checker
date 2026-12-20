@@ -79,6 +79,10 @@ final class Rest {
 					'on'   => $on,
 				),
 			),
+			'/settings'        => array(
+				'settings',
+				array( 'keep_data' => self::required_arg( 'boolean' ) ),
+			),
 		);
 		self::register_posts( self::class, $routes );
 		register_rest_route(
@@ -180,6 +184,27 @@ final class Rest {
 				'counters' => Findings::ignore_one( $id, $on ),
 			)
 		);
+	}
+
+	/**
+	 * POST /settings: the Keep data box (SPEC F7, §14).
+	 *
+	 * @param WP_REST_Request $request The request.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function settings( WP_REST_Request $request ) {
+		$gate = self::cleaned();
+		if ( $gate ) {
+			return $gate;
+		}
+		$keep = (bool) $request['keep_data'];
+		if ( $keep ) {
+			update_option( 'perfa11y_keep_data', 1, false );
+		} else {
+			delete_option( 'perfa11y_keep_data' );
+		}
+		return new WP_REST_Response( array( 'keep_data' => $keep ) );
 	}
 
 	/**

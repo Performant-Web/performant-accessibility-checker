@@ -173,6 +173,18 @@ class LifecycleTest extends WP_UnitTestCase {
 		$this->assertFalse( get_option( 'perfa11y_db_version' ) );
 	}
 
+	public function test_uninstall_after_the_keep_data_route_keeps_the_tables() {
+		$this->store_everything();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		do_action( 'rest_api_init' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's hook.
+		$request = new \WP_REST_Request( 'POST', '/performant-a11y/v1/settings' );
+		$request->set_param( 'keep_data', true );
+		$this->assertSame( 200, rest_do_request( $request )->get_status() );
+		Lifecycle::uninstall();
+
+		$this->assertCount( 2, $this->our_tables() );
+	}
+
 	public function test_privacy_text_is_suggested() {
 		$this->assertStringContainsString( 'stores no personal data', Lifecycle::privacy_text() );
 		$this->assertNotFalse( has_action( 'admin_init', array( Lifecycle::class, 'add_privacy_policy_content' ) ) );

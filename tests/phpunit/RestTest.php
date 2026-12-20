@@ -304,6 +304,7 @@ class RestTest extends WP_UnitTestCase {
 				),
 			),
 			array( 'POST', '/rules/ignore', $ignore ),
+			array( 'POST', '/settings', array( 'keep_data' => true ) ),
 			array(
 				'POST',
 				'/findings/ignore',
@@ -448,5 +449,34 @@ class RestTest extends WP_UnitTestCase {
 			$this->assertSame( 'perfa11y_rule_ignored', $blocked->as_error()->get_error_code() );
 		}
 		delete_option( 'perfa11y_ignored_rules' );
+	}
+
+	public function test_settings_sets_and_clears_keep_data(): void {
+		delete_option( 'perfa11y_keep_data' );
+		$on = $this->call( 'POST', '/settings', array( 'keep_data' => true ) );
+		$this->assertSame( 200, $on->get_status() );
+		$this->assertSame( array( 'keep_data' => true ), $on->get_data() );
+		$this->assertEquals( 1, get_option( 'perfa11y_keep_data' ) );
+		$this->assertArrayNotHasKey( 'perfa11y_keep_data', wp_load_alloptions( true ) );
+
+		$off = $this->call( 'POST', '/settings', array( 'keep_data' => false ) );
+		$this->assertSame( array( 'keep_data' => false ), $off->get_data() );
+		$this->assertFalse( get_option( 'perfa11y_keep_data' ) );
+	}
+
+	public function test_settings_refuses_a_bad_value_and_changes_nothing(): void {
+		update_option( 'perfa11y_keep_data', 1, false );
+		$this->assertSame( 400, $this->call( 'POST', '/settings', array( 'keep_data' => 'maybe' ) )->get_status() );
+		$this->assertSame( 400, $this->call( 'POST', '/settings' )->get_status() );
+		$this->assertEquals( 1, get_option( 'perfa11y_keep_data' ) );
+		delete_option( 'perfa11y_keep_data' );
+	}
+
+	public function test_settings_is_refused_once_cleaned(): void {
+		update_site_option( Lifecycle::CLEANED_OPTION, 1 );
+		$response = $this->call( 'POST', '/settings', array( 'keep_data' => true ) );
+		$this->assertSame( 409, $response->get_status() );
+		$this->assertSame( 'perfa11y_cleaned', $response->as_error()->get_error_code() );
+		$this->assertFalse( get_option( 'perfa11y_keep_data' ) );
 	}
 }

@@ -42,6 +42,20 @@ test.describe( 'Accessibility Checker screen', () => {
 		await expect( page.getByText( LIMITS, { exact: true } ) ).toBeVisible();
 	} );
 
+	test( 'Keep data saves and is still ticked after a reload', async ( { admin, page } ) => {
+		await admin.visitAdminPage( 'tools.php', 'page=performant-accessibility-checker' );
+		const box = page.getByLabel( 'Keep data when the plugin is deleted' );
+		try {
+			await expect( box ).not.toBeChecked();
+			await box.check();
+			await expect( page.getByText( 'Saved.' ) ).toBeVisible();
+			await page.reload();
+			await expect( box ).toBeChecked();
+		} finally {
+			wpCli( 'option delete perfa11y_keep_data' );
+		}
+	} );
+
 	test( 'the stylesheet is not loaded on the Dashboard', async ( { admin, page } ) => {
 		await admin.visitAdminPage( 'index.php' );
 		await expect( page.locator( 'link[href*="performant-accessibility-checker/assets/admin.css"]' ) ).toHaveCount( 0 );
