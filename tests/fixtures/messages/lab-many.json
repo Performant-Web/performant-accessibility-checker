@@ -1,0 +1,39 @@
+{
+	"outcome": "ok",
+	"axe": "4.10.2",
+	"findings": [
+		{
+			"rule": "image-alt",
+			"kind": "issue",
+			"impact": 3,
+			"elements": 300,
+			"samples": [
+				{
+					"target": "image-alt",
+					"html": "<p>x</p>",
+					"summary": "Fix it"
+				},
+				{
+					"target": "image-alt",
+					"html": "<p>x</p>",
+					"summary": "Fix it"
+				},
+				{
+					"target": "image-alt",
+					"html": "<p>x</p>",
+					"summary": "Fix it"
+				},
+				{
+					"target": "image-alt",
+					"html": "<p>x</p>",
+					"summary": "Fix it"
+				},
+				{
+					"target": "image-alt",
+					"html": "<p>x</p>",
+					"summary": "Fix it"
+				}
+			]
+		}
+	]
+}
