@@ -67,6 +67,8 @@ test.describe( 'F3 the scan in the browser', () => {
 
 		await page.waitForLoadState( 'load' );
 		await expect( page.locator( '.perfa11y-actions' ) ).toBeVisible();
+		await expect( page.locator( '.notice-success' ) ).toContainText( '4 pages scanned' );
+		await expect( page.locator( '.notice-success' ) ).toContainText( '4 pages could not be scanned' );
 		const frames = await page.evaluate( () => JSON.parse( sessionStorage.getItem( 'perfa11yFrames' ) || '{}' ) );
 		expect( frames ).toEqual( { created: 8, max: 1 } );
 		const own = new URL( page.url() ).host;

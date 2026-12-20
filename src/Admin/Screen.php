@@ -115,6 +115,8 @@ final class Screen {
 				'listing'  => __( 'Listing pages: {1} read', 'performant-accessibility-checker' ),
 				/* translators: 1: pages done, 2: pages in the scan. */
 				'progress' => __( '{1} of {2} pages', 'performant-accessibility-checker' ),
+				/* translators: %s: pages read so far. */
+				'read'     => __( '{1} read', 'performant-accessibility-checker' ),
 			),
 		);
 	}
@@ -131,8 +133,10 @@ final class Screen {
 			echo '<button type="button" class="button" data-perfa11y="scan-changed"' . disabled( $running, true, false ) . '>' . esc_html__( 'Scan changed pages', 'performant-accessibility-checker' ) . '</button> ';
 		}
 		echo '<span class="perfa11y-progress" data-perfa11y="progress" role="status">' . esc_html( self::progress( $state ) ) . '</span> ';
-		echo '<button type="button" class="button" data-perfa11y="cancel"' . ( $running ? '' : ' hidden' ) . '>' . esc_html__( 'Cancel', 'performant-accessibility-checker' ) . '</button> ';
-		echo '<button type="button" class="button" data-perfa11y="resume" hidden>' . esc_html__( 'Resume', 'performant-accessibility-checker' ) . '</button>';
+		if ( ! State::stopped( $state ) ) { // A stopped scan has Resume and Cancel in the header.
+			echo '<button type="button" class="button" data-perfa11y="cancel"' . ( $running ? '' : ' hidden' ) . '>' . esc_html__( 'Cancel', 'performant-accessibility-checker' ) . '</button> ';
+			echo '<button type="button" class="button" data-perfa11y="resume" hidden>' . esc_html__( 'Resume', 'performant-accessibility-checker' ) . '</button>';
+		}
 		echo '</p><p class="perfa11y-notice" data-perfa11y="notice" role="alert"></p>';
 	}
 
@@ -184,16 +188,22 @@ final class Screen {
 	 * The status header.
 	 */
 	private static function header(): void {
-		$line = Status::line();
-		if ( ! $line ) {
-			return;
-		}
+		$line  = Status::line();
 		$class = array(
 			'red'   => 'notice-error',
 			'amber' => 'notice-warning',
 			'grey'  => 'perfa11y-grey',
+			'green' => 'notice-success',
 		)[ $line['colour'] ];
-		echo '<div class="notice inline ' . esc_attr( $class ) . '"><p>' . esc_html( $line['text'] ) . '</p>';
+		$text  = esc_html( $line['text'] );
+		if ( isset( $line['figures'], $line['phase'] ) ) {
+			$span = '<span data-perfa11y-progress data-phase="' . esc_attr( $line['phase'] ) . '">' . esc_html( $line['figures'] ) . '</span>';
+			$text = str_replace( esc_html( $line['figures'] ), $span, $text );
+		}
+		echo '<div class="notice inline ' . esc_attr( $class ) . '"><p>' . $text . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput -- Escaped above.
+		if ( ! empty( $line['stopped'] ) ) {
+			echo '<p><button type="button" class="button button-primary" data-perfa11y="resume">' . esc_html__( 'Resume', 'performant-accessibility-checker' ) . '</button> <button type="button" class="button" data-perfa11y="cancel">' . esc_html__( 'Cancel', 'performant-accessibility-checker' ) . '</button></p>';
+		}
 		if ( $line['fix'] ) {
 			echo '<p>' . esc_html( $line['fix'] ) . '</p>';
 		}
