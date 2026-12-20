@@ -8,7 +8,16 @@ import { setPluginStatus } from '../utils/main-flow';
 // refusals: anonymous, a subscriber with their own valid nonce, and the administrator with a missing
 // or wrong one. tests/e2e/fixtures/security-probe.php lists our hooks and routes, and gives a user's
 // own nonce for an action (`nonce_for`).
-const REST: string[] = [];
+const REST: string[] = [
+	'/performant-a11y/v1', // WordPress's own index of the namespace
+	'/performant-a11y/v1/scan',
+	'/performant-a11y/v1/scan/step',
+	'/performant-a11y/v1/scan/resume',
+	'/performant-a11y/v1/scan/cancel',
+	'/performant-a11y/v1/scan/page',
+	'/performant-a11y/v1/scan/result',
+	'/performant-a11y/v1/status',
+];
 const AJAX: string[] = [];
 const ADMIN_POST: string[] = [];
 
@@ -29,5 +38,25 @@ test.describe( 'Org pain suite: our entry points', () => {
 		expect( found.rest, 'REST routes of ours (add them to this spec)' ).toEqual( REST );
 		expect( found.ajax, 'admin-ajax actions of ours (add them to this spec)' ).toEqual( AJAX );
 		expect( found.admin_post, 'admin-post actions of ours (add them to this spec)' ).toEqual( ADMIN_POST );
+	} );
+
+	test( 'refuse a request with no login, and a login with no nonce', async ( { page, playwright, baseURL } ) => {
+		const rest = ( route: string ) => `/?rest_route=${ encodeURIComponent( route ) }`;
+		const calls = REST.filter( ( route ) => route !== '/performant-a11y/v1' ).map( ( route ) => ( {
+			route,
+			method: route.endsWith( '/status' ) ? 'GET' : 'POST',
+		} ) );
+		const anonymous = await playwright.request.newContext( { baseURL } );
+		for ( const { route, method } of calls ) {
+			const options = { data: { scope: 'all', id: 1 } };
+			const anon = await anonymous.fetch( rest( route ), { method, ...options } );
+			expect( anon.status(), `${ method } ${ route } logged out` ).toBe( 401 );
+			// The administrator's cookie without X-WP-Nonce runs as logged out.
+			const noNonce = await page.request.fetch( rest( route ), { method, ...options } );
+			expect( noNonce.status(), `${ method } ${ route } without a nonce` ).toBe( 401 );
+			const wrong = await page.request.fetch( rest( route ), { method, headers: { 'X-WP-Nonce': 'abc123' }, ...options } );
+			expect( wrong.status(), `${ method } ${ route } with a wrong nonce` ).toBe( 403 );
+		}
+		await anonymous.dispose();
 	} );
 } );
