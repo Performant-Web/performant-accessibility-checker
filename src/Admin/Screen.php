@@ -108,6 +108,7 @@ final class Screen {
 				/* translators: %s: the error. */
 				'lost'     => __( 'The scan lost contact with the site: {1}.', 'performant-accessibility-checker' ),
 				'session'  => __( 'Your session has ended. Reload this page to continue the scan.', 'performant-accessibility-checker' ),
+				'ended'    => __( 'Your session has ended. Reload this page to continue.', 'performant-accessibility-checker' ),
 				/* translators: %s: a page address. */
 				'store'    => __( 'The scan could not store a result for {1}.', 'performant-accessibility-checker' ),
 				'nothing'  => __( 'Nothing has changed since the last scan.', 'performant-accessibility-checker' ),
@@ -128,6 +129,7 @@ final class Screen {
 				/* translators: %s: file names. */
 				'skipped'  => __( 'Not changed: {1}.', 'performant-accessibility-checker' ),
 				'ticked'   => __( 'Tick at least one image first.', 'performant-accessibility-checker' ),
+				'fixError' => __( 'The fix was not changed: {1}', 'performant-accessibility-checker' ),
 				'altError' => __( 'The change was not saved: {1}', 'performant-accessibility-checker' ),
 			),
 		);
@@ -191,6 +193,8 @@ final class Screen {
 				self::pages_tab();
 			} elseif ( 'alt' === $tab ) {
 				( new AltTextTab() )->render_tab();
+			} elseif ( 'fixes' === $tab ) {
+				FixesTab::render();
 			} else {
 				IssuesTab::render();
 			}
@@ -229,7 +233,7 @@ final class Screen {
 	 */
 	private static function tab(): string {
 		$tab = isset( $_GET['tab'] ) && is_scalar( $_GET['tab'] ) ? sanitize_key( wp_unslash( (string) $_GET['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification -- Reading which tab to show.
-		return in_array( $tab, array( 'pages', 'alt' ), true ) ? $tab : 'issues';
+		return in_array( $tab, array( 'pages', 'alt', 'fixes' ), true ) ? $tab : 'issues';
 	}
 
 	/**
@@ -242,6 +246,7 @@ final class Screen {
 			'issues' => __( 'Issues', 'performant-accessibility-checker' ),
 			'pages'  => __( 'Pages', 'performant-accessibility-checker' ),
 			'alt'    => __( 'Alt text', 'performant-accessibility-checker' ),
+			'fixes'  => __( 'Fixes', 'performant-accessibility-checker' ),
 		);
 		echo '<nav class="nav-tab-wrapper">';
 		foreach ( $tabs as $tab => $label ) {

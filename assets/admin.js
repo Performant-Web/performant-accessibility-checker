@@ -534,6 +534,39 @@
 		} );
 	}
 
+	// F6 the Fixes tab: the switch, then a reload of the tab without the preview.
+	const fixError = ( error ) => {
+		const status = error && error.data && error.data.status;
+		const code = String( ( error && error.code ) || '' );
+		if (
+			status === 401 ||
+			( status === 403 && ! code.startsWith( 'perfa11y_' ) )
+		) {
+			return text.ended;
+		}
+		return fill( text.fixError, [ ( error && error.message ) || code ] );
+	};
+	const switchFix = async ( button ) => {
+		button.disabled = true;
+		try {
+			await request( '/fixes', 'POST', {
+				fix: button.dataset.fix,
+				on: button.dataset.on === '1',
+			} );
+			const url = new URL( window.location.href );
+			url.searchParams.delete( 'preview' );
+			window.location.assign( url.toString() );
+		} catch ( error ) {
+			button.disabled = false;
+			say( $( 'fix-error' ), fixError( error ) );
+		}
+	};
+	document
+		.querySelectorAll( '[data-perfa11y="fix-switch"]' )
+		.forEach( ( button ) =>
+			button.addEventListener( 'click', () => switchFix( button ) )
+		);
+
 	const state = cfg.state;
 	if ( state.running ) {
 		if ( state.mine ) {

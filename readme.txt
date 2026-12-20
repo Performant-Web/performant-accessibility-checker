@@ -25,3 +25,4 @@ This plugin bundles axe-core 4.14.1 (Deque Systems, MPL 2.0), unmodified, in `as
 * Scan site, Scan changed pages, Cancel and Resume on the screen, and "Scan this page" on the Pages tab: the scan runs in your browser, one page of your own site at a time.
 * The Issues tab, shown first: one line per rule with its impact, WCAG criterion, pages, elements, cause and fix; a "Needs a person to check" section; "Ignore everywhere" and "Stop ignoring" for a rule, with each change written to the event log.
 * The page view, from "View findings" on the Pages tab: a page's findings with their samples shown as text, and "Ignore on this page" and "Stop ignoring" for one finding, which keep their state across a rescan.
+* The Fixes tab: a description of the fix that fills in empty alt text from the media library, a preview of what it would change, "Switch on" inside the preview, and "Switch off".
