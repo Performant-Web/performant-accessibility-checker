@@ -23,9 +23,14 @@ This plugin bundles axe-core 4.14.1 (Deque Systems, MPL 2.0), unmodified, in `as
 
 Yes, three that read the results: `wp performant-a11y status`, `wp performant-a11y pages` and `wp performant-a11y list`. The last two take `--format=table|json|csv`. There is no scan command: a scan needs a browser. Run it from Tools → Accessibility Checker.
 
+= What happens when I delete the plugin on a large network? =
+
+On a large network, run `wp performant-a11y cleanup --network` before deleting the plugin. It removes the plugin's data from every site (keeping it where Keep data is ticked), then deleting the plugin finishes at once.
+
 == Changelog ==
 
 = 0.1.0 =
+* WP-CLI: `wp performant-a11y cleanup --network` removes the plugin's data from every site of a network before you delete the plugin.
 * WP-CLI: `wp performant-a11y status`, `pages` and `list` print the results, with CSV and JSON.
 * In development. Creates its two tables on activation and removes them on uninstall (unless "Keep data" is on).
 * Each of the 26 most common checks has its own title, the problem a visitor meets, and where in WordPress to fix it. Every other check shows axe-core's own description and a link to its explanation.
