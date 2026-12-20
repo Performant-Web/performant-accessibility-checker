@@ -71,6 +71,14 @@
 		};
 	}
 
+	// F7: the running line's figures change in place; the header is redrawn when the scan ends.
+	function figures( phase, template, values ) {
+		const span = document.querySelector( '[data-perfa11y-progress]' );
+		if ( span && span.dataset.phase === phase ) {
+			span.textContent = fill( template, values );
+		}
+	}
+
 	function stop( message, resumable ) {
 		say( progress, '' );
 		say( notice, message );
@@ -221,9 +229,11 @@
 			}
 			if ( step.phase === 'inventory' || ! step.page ) {
 				say( progress, fill( text.listing, [ step.inventory_done ] ) );
+				figures( 'inventory', text.read, [ step.inventory_done ] );
 				continue;
 			}
 			say( progress, fill( text.progress, [ step.done, step.total ] ) );
+			figures( 'scanning', text.progress, [ step.done, step.total ] );
 			const outcome = await scanPage( step.page );
 			if ( outcome === 'stop' ) {
 				return;
@@ -363,12 +373,33 @@
 	wire( 'cancel', cancel );
 	wire( 'resume', resume );
 
+	// F7: another administrator's running scan; its figures follow GET /status, and the screen reloads when it ends.
+	function watch() {
+		const timer = setInterval( async () => {
+			try {
+				const s = await request( '/status', 'GET' );
+				if ( s.phase !== 'inventory' && s.phase !== 'scanning' ) {
+					clearInterval( timer );
+					window.location.reload();
+				} else if ( s.phase === 'inventory' ) {
+					figures( 'inventory', text.read, [ s.inventory_done ] );
+				} else {
+					figures( 'scanning', text.progress, [ s.done, s.total ] );
+				}
+			} catch {
+				// Try again at the next tick.
+			}
+		}, cfg.retryDelay );
+	}
+
 	const state = cfg.state;
 	if ( state.running ) {
 		if ( state.mine ) {
 			loop();
 		} else if ( state.stopped ) {
 			show( 'resume', true );
+		} else {
+			watch();
 		}
 	}
 } )();
