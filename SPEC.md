@@ -401,7 +401,7 @@ Indexes: unique (`page_id`, `rule`, `kind`); (`rule`, `kind`, `ignored`); (`igno
 | Pages | table `{prefix}perfa11y_pages` | empty | yes unless "Keep data" |
 | Findings | table `{prefix}perfa11y_findings` | empty | yes unless "Keep data" |
 | Decorative marks | post meta `_perfa11y_decorative` on attachments | none | yes unless "Keep data" |
-| Event log (scan summaries, ignores, fix switches) | CORE C6, 30 days, cap 500 entries, oldest dropped first | empty | yes unless "Keep data" |
+| Event log (scan summaries, ignores, fix switches) | option `perfa11y_log` (autoload off; CORE C6, a list oldest first), 30 days, cap 500 entries, oldest dropped first | empty | yes unless "Keep data" |
 | Alt text the owner saved | WordPress's own field, post meta `_wp_attachment_image_alt` | — | no: it is the site's content, not the plugin's |
 | Network cleaned (multisite only) | network option `perfa11y_cleaned` | not set | yes |
 
