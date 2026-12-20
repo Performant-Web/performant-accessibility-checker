@@ -185,4 +185,55 @@ class FindingsTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'color-contrast' ), array_column( Findings::by_rule( 'review', false ), 'rule' ) );
 		$this->assertSame( array(), Findings::by_rule( 'issue', true ) );
 	}
+
+	public function test_ignore_one_changes_one_finding_and_recounts_its_page(): void {
+		global $wpdb;
+		$other = $this->page( 'other' );
+		Findings::replace( $this->page, array( $this->f( 'label' ), $this->f( 'image-alt' ) ) );
+		Findings::replace( $other, array( $this->f( 'label' ) ) );
+		Findings::recount( $this->page );
+		Findings::recount( $other );
+		$id = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . Lifecycle::table( 'findings' ) . ' WHERE page_id = %d AND rule = %s', $this->page, 'label' ) );
+
+		$counters = Findings::ignore_one( $id, true );
+		$this->assertSame( 1, $counters['issues'] );
+		$this->assertSame( 1, $this->ignored( 'label' ) );
+		$this->assertSame( 0, $this->ignored( 'image-alt' ) );
+		$this->assertSame( 1, (int) Pages::find( $other )['issues'] );
+		$this->assertSame( 0, (int) $wpdb->get_var( $wpdb->prepare( 'SELECT ignored FROM ' . Lifecycle::table( 'findings' ) . ' WHERE page_id = %d', $other ) ) );
+
+		$this->assertSame( 2, Findings::ignore_one( $id, false )['issues'] );
+		$this->assertNull( Findings::ignore_one( 999999, true ) );
+	}
+
+	public function test_ignore_one_writes_an_event_with_rule_page_and_user(): void {
+		global $wpdb;
+		$user = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		wp_set_current_user( $user );
+		Findings::replace( $this->page, array( $this->f( 'label' ) ) );
+		$id = (int) $wpdb->get_var( 'SELECT id FROM ' . Lifecycle::table( 'findings' ) );
+		Findings::ignore_one( $id, true );
+		Findings::ignore_one( $id, true );
+		$events = Events::recent();
+		$this->assertCount( 1, $events );
+		$this->assertSame( 'ignore', $events[0]['kind'] );
+		$this->assertSame( $user, $events[0]['user'] );
+		$this->assertSame(
+			array(
+				'rule' => 'label',
+				'page' => $this->page,
+			),
+			$events[0]['data']
+		);
+	}
+
+	public function test_for_page_orders_and_decodes_samples(): void {
+		$bad = $this->f( 'label' );
+		Findings::replace( $this->page, array( $bad, $this->f( 'color-contrast', 'review', 4 ), $this->f( 'image-alt', 'issue', 3 ) ) );
+		global $wpdb;
+		$wpdb->update( Lifecycle::table( 'findings' ), array( 'samples' => 'not json' ), array( 'rule' => 'label' ) );
+		$rows = Findings::for_page( $this->page );
+		$this->assertSame( array( 'image-alt', 'label', 'color-contrast' ), array_column( $rows, 'rule' ) );
+		$this->assertSame( array(), $rows[1]['samples'] );
+	}
 }

@@ -24,3 +24,4 @@ This plugin bundles axe-core 4.14.1 (Deque Systems, MPL 2.0), unmodified, in `as
 * Each of the 26 most common checks has its own title, the problem a visitor meets, and where in WordPress to fix it. Every other check shows axe-core's own description and a link to its explanation.
 * Scan site, Scan changed pages, Cancel and Resume on the screen, and "Scan this page" on the Pages tab: the scan runs in your browser, one page of your own site at a time.
 * The Issues tab, shown first: one line per rule with its impact, WCAG criterion, pages, elements, cause and fix; a "Needs a person to check" section; "Ignore everywhere" and "Stop ignoring" for a rule, with each change written to the event log.
+* The page view, from "View findings" on the Pages tab: a page's findings with their samples shown as text, and "Ignore on this page" and "Stop ignoring" for one finding, which keep their state across a rescan.
