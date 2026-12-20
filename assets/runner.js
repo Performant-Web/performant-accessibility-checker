@@ -8,19 +8,34 @@
 	const settings = document.currentScript.dataset;
 	const IMPACT = { minor: 1, moderate: 2, serious: 3, critical: 4 };
 	const OPTIONS = {
-		runOnly: { type: 'tag', values: [ 'wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice' ] },
+		runOnly: {
+			type: 'tag',
+			values: [
+				'wcag2a',
+				'wcag2aa',
+				'wcag21a',
+				'wcag21aa',
+				'wcag22aa',
+				'best-practice',
+			],
+		},
 		rules: { 'target-size': { enabled: true } },
 		resultTypes: [ 'violations', 'incomplete' ],
 		iframes: false,
 	};
 
 	function send( message ) {
-		window.parent.postMessage( Object.assign( { token: settings.token }, message ), settings.origin );
+		window.parent.postMessage(
+			Object.assign( { token: settings.token }, message ),
+			settings.origin
+		);
 	}
 
 	// axe-core gives a nested array for a node inside shadow DOM.
 	function flatten( target ) {
-		return Array.isArray( target ) ? target.map( flatten ).join( ' ' ) : String( target );
+		return Array.isArray( target )
+			? target.map( flatten ).join( ' ' )
+			: String( target );
 	}
 
 	function sample( node ) {
@@ -51,10 +66,18 @@
 			send( {
 				outcome: 'ok',
 				axe: axe.version,
-				findings: findings( results.violations, 'issue' ).concat( findings( results.incomplete, 'review' ) ),
+				findings: findings( results.violations, 'issue' ).concat(
+					findings( results.incomplete, 'review' )
+				),
 			} );
 		} catch ( error ) {
-			send( { outcome: 'failed', message: String( ( error && error.message ) || error ).slice( 0, 255 ) } );
+			send( {
+				outcome: 'failed',
+				message: String( ( error && error.message ) || error ).slice(
+					0,
+					255
+				),
+			} );
 		}
 	}
 
