@@ -1,17 +1,15 @@
 <?php
 /**
- * The REST routes for scans and ignoring (SPEC §9, F3, F4).
+ * The REST routes for ignoring and status (SPEC §9, F4, F7); the scan and alt text routes are in Rest\ScanRoutes and Rest\AltRoutes.
  *
  * @package Performant\AccessibilityChecker
  */
 
 namespace Performant\AccessibilityChecker;
 
-use Performant\AccessibilityChecker\AltText\Editor;
-use Performant\AccessibilityChecker\Core\Events;
-use Performant\AccessibilityChecker\Scan\Results;
+use Performant\AccessibilityChecker\Rest\AltRoutes;
+use Performant\AccessibilityChecker\Rest\ScanRoutes;
 use Performant\AccessibilityChecker\Scan\State;
-use Performant\AccessibilityChecker\Scan\Token;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -61,79 +59,26 @@ final class Rest {
 	 * Register the routes.
 	 */
 	public static function register_routes(): void {
+		ScanRoutes::register();
+		AltRoutes::register();
+		$on     = self::required_arg( 'boolean' );
 		$routes = array(
-			'/scan'            => array(
-				'scan_start',
-				array(
-					'scope' => array(
-						'type'     => 'string',
-						'enum'     => array( 'all', 'changed' ),
-						'required' => true,
-					),
-				),
-			),
-			'/scan/step'       => array( 'scan_step', array() ),
-			'/scan/resume'     => array( 'scan_resume', array() ),
-			'/scan/cancel'     => array( 'scan_cancel', array() ),
-			'/scan/page'       => array(
-				'scan_page',
-				array(
-					'id' => array(
-						'type'     => 'integer',
-						'required' => true,
-					),
-				),
-			),
-			'/scan/result'     => array(
-				'scan_result',
-				array(
-					'id'    => array(
-						'type'     => 'integer',
-						'required' => true,
-					),
-					'token' => array( 'type' => 'string' ),
-				),
-			),
 			'/findings/ignore' => array(
 				'findings_ignore',
 				array(
-					'id' => array(
-						'type'     => 'integer',
-						'required' => true,
-					),
-					'on' => array(
-						'type'     => 'boolean',
-						'required' => true,
-					),
+					'id' => self::required_arg( 'integer' ),
+					'on' => $on,
 				),
 			),
 			'/rules/ignore'    => array(
 				'rules_ignore',
 				array(
-					'rule' => array(
-						'type'     => 'string',
-						'required' => true,
-					),
-					'on'   => array(
-						'type'     => 'boolean',
-						'required' => true,
-					),
+					'rule' => self::required_arg( 'string' ),
+					'on'   => $on,
 				),
 			),
 		);
-		foreach ( $routes as $route => $def ) {
-			register_rest_route(
-				self::NAMESPACE_,
-				$route,
-				array(
-					'methods'             => 'POST',
-					'callback'            => array( self::class, $def[0] ),
-					'permission_callback' => array( self::class, 'permit' ),
-					'args'                => $def[1],
-				)
-			);
-		}
-		self::register_alt_routes();
+		self::register_posts( self::class, $routes );
 		register_rest_route(
 			self::NAMESPACE_,
 			'/status',
@@ -146,337 +91,36 @@ final class Rest {
 	}
 
 	/**
-	 * The alt text routes (SPEC F5).
+	 * Register POST routes behind the capability.
+	 *
+	 * @param class-string                                                  $owner  The class holding the callbacks.
+	 * @param array<non-falsy-string,array{0:string,1:array<string,mixed>}> $routes Route => callback name and arguments.
 	 */
-	private static function register_alt_routes(): void {
-		$common = array( 'permission_callback' => array( self::class, 'permit' ) );
-		register_rest_route(
-			self::NAMESPACE_,
-			'/alt',
-			$common + array(
-				'methods'  => 'POST',
-				'callback' => array( self::class, 'alt_save' ),
-				'args'     => array(
-					'id'  => array(
-						'type'     => 'integer',
-						'required' => true,
-					),
-					'alt' => array(
-						'type'     => 'string',
-						'required' => true,
-					),
-				),
-			)
-		);
-		register_rest_route(
-			self::NAMESPACE_,
-			'/alt/(?P<id>\d+)',
-			$common + array(
-				'methods'  => 'DELETE',
-				'callback' => array( self::class, 'alt_undo' ),
-			)
-		);
-		register_rest_route(
-			self::NAMESPACE_,
-			'/alt/decorative',
-			$common + array(
-				'methods'  => 'POST',
-				'callback' => array( self::class, 'alt_decorative' ),
-				'args'     => array(
-					'ids' => array(
-						'type'     => 'array',
-						'items'    => array( 'type' => 'integer' ),
-						'minItems' => 1,
-						'required' => true,
-					),
-					'on'  => array(
-						'type'     => 'boolean',
-						'required' => true,
-					),
-				),
-			)
-		);
-	}
-
-	/**
-	 * POST /alt.
-	 *
-	 * @param WP_REST_Request $request The request.
-	 *
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public static function alt_save( WP_REST_Request $request ) {
-		return self::alt_answer( static fn() => Editor::save( (int) $request['id'], (string) $request['alt'] ) );
-	}
-
-	/**
-	 * DELETE /alt/<id>.
-	 *
-	 * @param WP_REST_Request $request The request.
-	 *
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public static function alt_undo( WP_REST_Request $request ) {
-		return self::alt_answer( static fn() => Editor::undo( (int) $request['id'] ) );
-	}
-
-	/**
-	 * POST /alt/decorative.
-	 *
-	 * @param WP_REST_Request $request The request.
-	 *
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public static function alt_decorative( WP_REST_Request $request ) {
-		return self::alt_answer( static fn() => Editor::decorative( (array) $request['ids'], (bool) $request['on'] ) );
-	}
-
-	/**
-	 * The cleaned rule, then the editor's answer.
-	 *
-	 * @param callable $run The Editor call; not made once the plugin has cleaned up.
-	 *
-	 * @return WP_REST_Response|WP_Error
-	 */
-	private static function alt_answer( callable $run ) {
-		$gate = self::cleaned();
-		if ( $gate ) {
-			return $gate;
-		}
-		$answer = $run();
-		return is_wp_error( $answer ) ? $answer : new WP_REST_Response( $answer );
-	}
-
-	/**
-	 * POST /scan.
-	 *
-	 * @param WP_REST_Request $request The request.
-	 *
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public static function scan_start( WP_REST_Request $request ) {
-		$gate = self::cleaned();
-		if ( $gate ) {
-			return $gate;
-		}
-		if ( State::running() ) {
-			return self::error( 'perfa11y_busy', 409 );
-		}
-		return new WP_REST_Response( State::start( (string) $request['scope'] ) );
-	}
-
-	/**
-	 * POST /scan/step: one batch of the inventory, or the next page.
-	 *
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public static function scan_step() {
-		$gate = self::cleaned();
-		if ( $gate ) {
-			return $gate;
-		}
-		$state = State::get();
-		if ( ! State::running( $state ) ) {
-			return self::error( 'perfa11y_no_scan', 409 );
-		}
-		if ( get_current_user_id() !== (int) $state['holder'] ) {
-			return self::error( 'perfa11y_busy', 409 );
-		}
-		$state['heartbeat'] = time();
-		if ( 'inventory' === $state['phase'] ) {
-			return self::inventory_step( $state );
-		}
-		return self::page_step( $state );
-	}
-
-	/**
-	 * One inventory batch.
-	 *
-	 * @param array<string,mixed> $state The state.
-	 */
-	private static function inventory_step( array $state ): WP_REST_Response {
-		$batch                   = Inventory::batch( (int) $state['id'], (string) $state['scope'], (int) $state['inventory_done'] );
-		$state['inventory_done'] = $batch['done'];
-		if ( null !== $batch['public_total'] ) {
-			$state['public_total'] = $batch['public_total'];
-		}
-		if ( $batch['finished'] ) {
-			$state['total'] = (int) $batch['queued'];
-			if ( 0 === $state['total'] ) {
-				$state = self::finish( $state );
-				return new WP_REST_Response(
-					array(
-						'phase'           => 'finished',
-						'nothing_changed' => true,
-					)
-				);
-			}
-			$state['phase'] = 'scanning';
-		}
-		State::save( $state );
-		return new WP_REST_Response(
-			array(
-				'phase'          => $state['phase'],
-				'inventory_done' => $state['inventory_done'],
-				'public_total'   => $state['public_total'],
-			)
-		);
-	}
-
-	/**
-	 * Hand out the next queued page, or finish.
-	 *
-	 * @param array<string,mixed> $state The state.
-	 */
-	private static function page_step( array $state ): WP_REST_Response {
-		$page = Pages::next_queued();
-		if ( null === $page ) {
-			$state = self::finish( $state );
-			return new WP_REST_Response(
+	public static function register_posts( string $owner, array $routes ): void {
+		foreach ( $routes as $route => $def ) {
+			register_rest_route(
+				self::NAMESPACE_,
+				$route,
 				array(
-					'phase'   => 'finished',
-					'summary' => $state['outcomes'] + array( 'dropped' => $state['dropped'] ),
+					'methods'             => 'POST',
+					'callback'            => array( $owner, $def[0] ),
+					'permission_callback' => array( self::class, 'permit' ),
+					'args'                => $def[1],
 				)
 			);
 		}
-		State::save( $state );
-		return new WP_REST_Response(
-			array(
-				'phase' => 'scanning',
-				'page'  => self::handout( $page ),
-				'done'  => $state['done'],
-				'total' => $state['total'],
-			)
-		);
 	}
 
 	/**
-	 * End the scan and log its summary.
+	 * A required argument of one type.
 	 *
-	 * @param array<string,mixed> $state The state.
-	 * @return array<string,mixed>
+	 * @param string $type The JSON type.
+	 * @return array{type:string,required:bool}
 	 */
-	private static function finish( array $state ): array {
-		$state = State::end( $state, 'finished' );
-		Events::record( 'scan', $state['outcomes'] + array( 'dropped' => (int) $state['dropped'] ) );
-		return $state;
-	}
-
-	/**
-	 * A page with its address carrying a fresh token.
-	 *
-	 * @param array<string,mixed> $page The row.
-	 * @return array{id:int,url:string,token:string}
-	 */
-	private static function handout( array $page ): array {
-		$token = Token::issue( (int) $page['id'] );
+	public static function required_arg( string $type ): array {
 		return array(
-			'id'    => (int) $page['id'],
-			'url'   => add_query_arg( 'perfa11y_scan', $token, (string) $page['url'] ),
-			'token' => $token,
-		);
-	}
-
-	/**
-	 * POST /scan/resume.
-	 *
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public static function scan_resume() {
-		$gate = self::cleaned();
-		if ( $gate ) {
-			return $gate;
-		}
-		$state = State::get();
-		if ( ! State::running( $state ) ) {
-			return self::error( 'perfa11y_no_scan', 409 );
-		}
-		$me = get_current_user_id();
-		if ( $me !== (int) $state['holder'] && ! State::stopped( $state ) ) {
-			return self::error( 'perfa11y_busy', 409 );
-		}
-		return new WP_REST_Response( State::hold( $state, $me ) );
-	}
-
-	/**
-	 * POST /scan/cancel.
-	 *
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public static function scan_cancel() {
-		$gate = self::cleaned();
-		if ( $gate ) {
-			return $gate;
-		}
-		$state = State::get();
-		if ( State::running( $state ) ) {
-			global $wpdb;
-			$state = State::end( $state, 'cancelled' );
-			$wpdb->query( 'UPDATE ' . Lifecycle::table( 'pages' ) . ' SET queued = 0 WHERE queued = 1' );
-		}
-		return new WP_REST_Response( $state );
-	}
-
-	/**
-	 * POST /scan/page: a token for one page; the scan's state is not touched.
-	 *
-	 * @param WP_REST_Request $request The request.
-	 *
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public static function scan_page( WP_REST_Request $request ) {
-		$gate = self::cleaned();
-		if ( $gate ) {
-			return $gate;
-		}
-		if ( State::running() ) {
-			return self::error( 'perfa11y_busy', 409 );
-		}
-		$page = Pages::find( (int) $request['id'] );
-		if ( null === $page ) {
-			return self::error( 'perfa11y_no_page', 404 );
-		}
-		return new WP_REST_Response( self::handout( $page ) );
-	}
-
-	/**
-	 * POST /scan/result.
-	 *
-	 * @param WP_REST_Request $request The request.
-	 *
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public static function scan_result( WP_REST_Request $request ) {
-		$gate = self::cleaned();
-		if ( $gate ) {
-			return $gate;
-		}
-		if ( strlen( (string) $request->get_body() ) > self::MAX_BODY ) {
-			return self::error( 'perfa11y_too_large', 413 );
-		}
-		$body = $request->get_json_params();
-		$body = is_array( $body ) ? $body : $request->get_params();
-		$out  = Results::store( (int) $request['id'], $body );
-		if ( is_wp_error( $out ) ) {
-			return $out;
-		}
-		$state = State::get();
-		if ( $out['was_queued'] && State::running( $state ) ) {
-			++$state['done'];
-			++$state['outcomes'][ $out['scan_status'] ];
-			$state['dropped'] += $out['dropped'];
-			if ( get_current_user_id() === (int) $state['holder'] ) {
-				$state['heartbeat'] = time();
-			}
-			State::save( $state );
-		}
-		return new WP_REST_Response(
-			array(
-				'scan_status' => $out['scan_status'],
-				'counters'    => $out['counters'],
-				'done'        => (int) ( $state['done'] ?? 0 ),
-				'total'       => (int) ( $state['total'] ?? 0 ),
-			)
+			'type'     => $type,
+			'required' => true,
 		);
 	}
 
@@ -564,7 +208,7 @@ final class Rest {
 	/**
 	 * A 409 once the plugin has cleaned up after itself.
 	 */
-	private static function cleaned(): ?WP_Error {
+	public static function cleaned(): ?WP_Error {
 		return get_site_option( Lifecycle::CLEANED_OPTION ) ? self::error( 'perfa11y_cleaned', 409 ) : null;
 	}
 
@@ -575,7 +219,7 @@ final class Rest {
 	 * @param int    $status  HTTP status.
 	 * @param string $message Shown to the user; the code when empty.
 	 */
-	private static function error( string $code, int $status, string $message = '' ): WP_Error {
+	public static function error( string $code, int $status, string $message = '' ): WP_Error {
 		return new WP_Error( $code, '' === $message ? $code : $message, array( 'status' => $status ) );
 	}
 }
