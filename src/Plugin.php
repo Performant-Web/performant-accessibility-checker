@@ -30,6 +30,7 @@ final class Plugin {
 
 		Lifecycle::register();
 		Scan\Request::init();
+		Rest::init();
 
 		/**
 		 * Fires once the plugin has booted.
