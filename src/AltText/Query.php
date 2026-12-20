@@ -37,15 +37,11 @@ final class Query {
 		$offset = ( max( 1, $paged ) - 1 ) * self::PER_PAGE;
 		$where  = 'missing' === $view ? self::missing_condition() : self::decorative_condition();
 		// The total rides along in the same query, so a page costs one query here.
+		$args = array_merge( self::keys(), self::keys(), array( self::PER_PAGE, $offset ) );
 		$rows = $wpdb->get_results(
 			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- The placeholders live in the SQL fragments.
 				'SELECT p.ID, ( SELECT COUNT(*) ' . self::from() . ' WHERE ' . self::base() . " AND {$where} ) AS total " . self::from() . ' WHERE ' . self::base() . " AND {$where} ORDER BY p.post_date DESC, p.ID DESC LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-				self::ALT_META,
-				self::DECORATIVE,
-				self::ALT_META,
-				self::DECORATIVE,
-				self::PER_PAGE,
-				$offset
+				...$args
 			),
 			ARRAY_A
 		);
@@ -66,8 +62,7 @@ final class Query {
 		$row = $wpdb->get_row(
 			$wpdb->prepare(
 				'SELECT SUM( CASE WHEN ' . self::missing_condition() . ' THEN 1 ELSE 0 END ) AS missing, SUM( CASE WHEN ' . self::decorative_condition() . ' THEN 1 ELSE 0 END ) AS decorative ' . self::from() . ' WHERE ' . self::base(), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-				self::ALT_META,
-				self::DECORATIVE
+				...self::keys()
 			),
 			ARRAY_A
 		);
@@ -78,13 +73,25 @@ final class Query {
 	}
 
 	/**
-	 * The attachments joined to the two meta keys (placeholders: alt key, decorative key).
+	 * Placeholder values for one from(): alt key and decorative key, each twice (join and subquery).
+	 *
+	 * @return string[]
+	 */
+	private static function keys(): array {
+		return array( self::ALT_META, self::ALT_META, self::DECORATIVE, self::DECORATIVE );
+	}
+
+	/**
+	 * The attachments joined to one row per meta key: the lowest meta_id, as get_post_meta() reads it.
+	 * Placeholders, in order: alt key, alt key, decorative key, decorative key.
 	 */
 	private static function from(): string {
 		global $wpdb;
 		return "FROM {$wpdb->posts} p"
 			. " LEFT JOIN {$wpdb->postmeta} a ON a.post_id = p.ID AND a.meta_key = %s"
-			. " LEFT JOIN {$wpdb->postmeta} d ON d.post_id = p.ID AND d.meta_key = %s";
+			. " AND a.meta_id = ( SELECT MIN( m.meta_id ) FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s )"
+			. " LEFT JOIN {$wpdb->postmeta} d ON d.post_id = p.ID AND d.meta_key = %s"
+			. " AND d.meta_id = ( SELECT MIN( n.meta_id ) FROM {$wpdb->postmeta} n WHERE n.post_id = p.ID AND n.meta_key = %s )";
 	}
 
 	/**
@@ -95,10 +102,11 @@ final class Query {
 	}
 
 	/**
-	 * Alt text missing or only spaces, and not decorative.
+	 * Alt text missing or empty after PHP trim() (spaces, tabs, newlines, CR, VT, NUL), and not decorative.
 	 */
 	private static function missing_condition(): string {
-		return "( a.meta_id IS NULL OR TRIM( a.meta_value ) = '' ) AND ( d.meta_id IS NULL OR d.meta_value <> '1' )";
+		$blank = "TRIM( REPLACE( REPLACE( REPLACE( REPLACE( REPLACE( a.meta_value, CHAR(0), ' ' ), CHAR(9), ' ' ), CHAR(10), ' ' ), CHAR(11), ' ' ), CHAR(13), ' ' ) )";
+		return "( a.meta_id IS NULL OR {$blank} = '' ) AND ( d.meta_id IS NULL OR d.meta_value <> '1' )";
 	}
 
 	/**
