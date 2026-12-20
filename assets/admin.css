@@ -10,3 +10,8 @@
 .perfa11y [hidden] {
 	display: none;
 }
+.perfa11y .column-cb { width: 2.2em; }
+.perfa11y .column-thumb { width: 70px; }
+.perfa11y .column-parent { width: 14em; }
+.perfa11y .perfa11y-alt-intro { max-width: 60em; }
+.perfa11y .perfa11y-alt-controls .regular-text { width: min(20em, 100%); }
