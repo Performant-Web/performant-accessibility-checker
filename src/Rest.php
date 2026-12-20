@@ -7,6 +7,7 @@
 
 namespace Performant\AccessibilityChecker;
 
+use Performant\AccessibilityChecker\AltText\Editor;
 use Performant\AccessibilityChecker\Core\Events;
 use Performant\AccessibilityChecker\Scan\Results;
 use Performant\AccessibilityChecker\Scan\State;
@@ -132,6 +133,7 @@ final class Rest {
 				)
 			);
 		}
+		self::register_alt_routes();
 		register_rest_route(
 			self::NAMESPACE_,
 			'/status',
@@ -141,6 +143,108 @@ final class Rest {
 				'permission_callback' => array( self::class, 'permit' ),
 			)
 		);
+	}
+
+	/**
+	 * The alt text routes (SPEC F5).
+	 */
+	private static function register_alt_routes(): void {
+		$common = array( 'permission_callback' => array( self::class, 'permit' ) );
+		register_rest_route(
+			self::NAMESPACE_,
+			'/alt',
+			$common + array(
+				'methods'  => 'POST',
+				'callback' => array( self::class, 'alt_save' ),
+				'args'     => array(
+					'id'  => array(
+						'type'     => 'integer',
+						'required' => true,
+					),
+					'alt' => array(
+						'type'     => 'string',
+						'required' => true,
+					),
+				),
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE_,
+			'/alt/(?P<id>\d+)',
+			$common + array(
+				'methods'  => 'DELETE',
+				'callback' => array( self::class, 'alt_undo' ),
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE_,
+			'/alt/decorative',
+			$common + array(
+				'methods'  => 'POST',
+				'callback' => array( self::class, 'alt_decorative' ),
+				'args'     => array(
+					'ids' => array(
+						'type'     => 'array',
+						'items'    => array( 'type' => 'integer' ),
+						'minItems' => 1,
+						'required' => true,
+					),
+					'on'  => array(
+						'type'     => 'boolean',
+						'required' => true,
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * POST /alt.
+	 *
+	 * @param WP_REST_Request $request The request.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function alt_save( WP_REST_Request $request ) {
+		return self::alt_answer( static fn() => Editor::save( (int) $request['id'], (string) $request['alt'] ) );
+	}
+
+	/**
+	 * DELETE /alt/<id>.
+	 *
+	 * @param WP_REST_Request $request The request.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function alt_undo( WP_REST_Request $request ) {
+		return self::alt_answer( static fn() => Editor::undo( (int) $request['id'] ) );
+	}
+
+	/**
+	 * POST /alt/decorative.
+	 *
+	 * @param WP_REST_Request $request The request.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function alt_decorative( WP_REST_Request $request ) {
+		return self::alt_answer( static fn() => Editor::decorative( (array) $request['ids'], (bool) $request['on'] ) );
+	}
+
+	/**
+	 * The cleaned rule, then the editor's answer.
+	 *
+	 * @param callable $run The Editor call; not made once the plugin has cleaned up.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	private static function alt_answer( callable $run ) {
+		$gate = self::cleaned();
+		if ( $gate ) {
+			return $gate;
+		}
+		$answer = $run();
+		return is_wp_error( $answer ) ? $answer : new WP_REST_Response( $answer );
 	}
 
 	/**
