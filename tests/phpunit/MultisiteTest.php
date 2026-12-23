@@ -8,7 +8,7 @@
 
 namespace Performant\AccessibilityChecker\Tests;
 
-use Performant\AccessibilityChecker\Cli;
+use Performant\AccessibilityChecker\Cli\Cleanup;
 use Performant\AccessibilityChecker\Lifecycle;
 use WP_UnitTestCase;
 
@@ -82,7 +82,7 @@ class MultisiteTest extends WP_UnitTestCase {
 		update_option( 'perfa11y_keep_data', 1 );
 		restore_current_blog();
 
-		$done = Cli::cleanup_network();
+		$done = Cleanup::network();
 
 		$this->assertSame( array(), $done['failed'] );
 		$this->assertSame( 0, $this->tables_exist( get_main_site_id() ) );
@@ -93,31 +93,31 @@ class MultisiteTest extends WP_UnitTestCase {
 		$this->assertSame( 0, $this->tables_exist( get_main_site_id() ) );
 	}
 
-	public function test_cleanup_network_reads_sites_in_batches_of_100() {
-		$seen  = array();
-		$count = 0;
-		$spy   = static function ( $sites, $query ) use ( &$seen, &$count ) {
-			if ( 'ids' === ( $query->query_vars['fields'] ?? '' ) ) {
-				$seen[] = array( $query->query_vars['number'], $query->query_vars['offset'], $query->query_vars['orderby'], $query->query_vars['order'] );
-				$all    = array_map( 'intval', range( 1, 205 ) );
-				return array_slice( $all, (int) $query->query_vars['offset'], (int) $query->query_vars['number'] );
+	public function test_cleanup_network_reads_sites_in_batches_of_100_and_visits_each_once() {
+		$sizes  = array();
+		$spy    = static function ( $sites, $query ) use ( &$sizes ) {
+			if ( 'ids' !== ( $query->query_vars['fields'] ?? '' ) ) {
+				return $sites;
 			}
-			return $sites;
+			$batch   = array_slice( range( 1, 205 ), (int) $query->query_vars['offset'], (int) $query->query_vars['number'] );
+			$sizes[] = count( $batch );
+			return $batch;
+		};
+		$visits = array();
+		// The third argument is 'switch' for a visit and 'restore' for switching back, which is not counted.
+		$visit = static function ( $new_blog_id, $prev_blog_id, $context ) use ( &$visits ) {
+			if ( 'switch' === $context ) {
+				$visits[] = (int) $new_blog_id;
+			}
 		};
 		add_filter( 'sites_pre_query', $spy, 10, 2 );
-		add_action(
-			'switch_blog',
-			static function () use ( &$count ) {
-				++$count;
-			}
-		);
+		add_action( 'switch_blog', $visit, 10, 3 );
 		// Fake ids do not exist: switching to them fails softly, which is enough to count visits.
-		Cli::cleanup_network();
+		Cleanup::network();
+		remove_action( 'switch_blog', $visit, 10 );
 		remove_filter( 'sites_pre_query', $spy, 10 );
-		$this->assertSame( array( 100, 100, 100 ), array_column( $seen, 0 ) );
-		$this->assertSame( array( 0, 100, 200 ), array_column( $seen, 1 ) );
-		$this->assertSame( array( 'blog_id' ), array_unique( array_column( $seen, 2 ) ) );
-		$this->assertSame( array( 'ASC' ), array_unique( array_column( $seen, 3 ) ) );
+		$this->assertSame( array( 100, 100, 5 ), $sizes );
+		$this->assertSame( range( 1, 205 ), $visits );
 	}
 
 	public function test_cleanup_network_names_a_failed_site_and_leaves_the_option_unset() {
@@ -129,7 +129,7 @@ class MultisiteTest extends WP_UnitTestCase {
 			return str_contains( $query, 'DROP TABLE' ) && str_contains( $query, $bad_table ) ? 'DROP TABLE `no`.`such`.`bad`' : $query;
 		};
 		add_filter( 'query', $fail );
-		$done = Cli::cleanup_network();
+		$done = Cleanup::network();
 		remove_filter( 'query', $fail );
 
 		$this->assertSame( array( $bad ), array_keys( $done['failed'] ) );

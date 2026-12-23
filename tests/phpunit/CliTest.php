@@ -8,6 +8,7 @@
 namespace Performant\AccessibilityChecker\Tests;
 
 use Performant\AccessibilityChecker\Cli;
+use Performant\AccessibilityChecker\Cli\Cleanup;
 use Performant\AccessibilityChecker\Lifecycle;
 use WP_UnitTestCase;
 
@@ -194,10 +195,14 @@ class CliTest extends WP_UnitTestCase {
 		$this->assertSame( $sorted, $seen );
 	}
 
-	public function test_cleanup_without_network_or_on_a_single_site_is_an_argument_error(): void {
-		$this->assertIsString( Cli::cleanup_error( array() ) );
-		if ( ! is_multisite() ) {
-			$this->assertIsString( Cli::cleanup_error( array( 'network' => true ) ) );
+	public function test_cleanup_without_network_flag_is_an_argument_error(): void {
+		$this->assertIsString( Cleanup::error( array() ) );
+	}
+
+	public function test_cleanup_on_a_single_site_is_an_argument_error(): void {
+		if ( is_multisite() ) {
+			$this->markTestSkipped( 'Single site only: this run is multisite.' );
 		}
+		$this->assertIsString( Cleanup::error( array( 'network' => true ) ) );
 	}
 }
