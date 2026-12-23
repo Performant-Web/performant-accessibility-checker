@@ -9,6 +9,7 @@ namespace Performant\AccessibilityChecker\Tests;
 
 use Performant\AccessibilityChecker\Cli;
 use Performant\AccessibilityChecker\Cli\Cleanup;
+use Performant\AccessibilityChecker\Cli\Rows;
 use Performant\AccessibilityChecker\Lifecycle;
 use WP_UnitTestCase;
 
@@ -70,7 +71,7 @@ class CliTest extends WP_UnitTestCase {
 		$this->finding( $many, 'image-alt' );
 		$this->finding( $six, 'image-alt' );
 		$this->finding( $six, 'label' );
-		$rows = Cli::list_rows( array( 'rule' => 'image-alt' ), 0, '', '', 1000 );
+		$rows = Rows::list_rows( array( 'rule' => 'image-alt' ), 0, '', '', 1000 );
 		$this->assertCount( 2, $rows );
 		$this->assertSame( array( 'url', 'rule', 'kind', 'impact', 'wcag', 'elements', 'ignored', 'scanned' ), array_keys( $rows[0] ) );
 		$this->assertStringContainsString( 'lab-six', $rows[0]['url'] );
@@ -82,12 +83,12 @@ class CliTest extends WP_UnitTestCase {
 		$many = $this->page( 'lab-many' );
 		$this->finding( $six, 'image-alt' );
 		$this->finding( $many, 'image-alt', array( 'ignored' => 1 ) );
-		$default      = Cli::list_rows( array( 'rule' => 'image-alt' ), 0, '', '', 1000 );
+		$default      = Rows::list_rows( array( 'rule' => 'image-alt' ), 0, '', '', 1000 );
 		$ignored_flag = array(
 			'rule'    => 'image-alt',
 			'ignored' => true,
 		);
-		$ignored      = Cli::list_rows( $ignored_flag, 0, '', '', 1000 );
+		$ignored      = Rows::list_rows( $ignored_flag, 0, '', '', 1000 );
 		$this->assertCount( 1, $default );
 		$this->assertStringContainsString( 'lab-six', $default[0]['url'] );
 		$this->assertCount( 1, $ignored );
@@ -142,10 +143,10 @@ class CliTest extends WP_UnitTestCase {
 				'is_home'  => 1,
 			)
 		);
-		$rows = Cli::pages_rows( array() );
+		$rows = Rows::pages_rows( array() );
 		$this->assertSame( array( 'home', 'page', 'post' ), array_column( $rows, 'type' ) );
 		$this->assertSame( 'slow', $rows[1]['scan_detail'] );
-		$ok = Cli::pages_rows( array( 'status' => 'ok' ) );
+		$ok = Rows::pages_rows( array( 'status' => 'ok' ) );
 		$this->assertCount( 1, $ok );
 		$this->assertStringContainsString( '/old/', $ok[0]['url'] );
 	}
@@ -168,7 +169,7 @@ class CliTest extends WP_UnitTestCase {
 		$seen  = array();
 		$after = array( 0, '', '' );
 		do {
-			$raw = new \ReflectionMethod( Cli::class, 'batch' );
+			$raw = new \ReflectionMethod( Rows::class, 'batch' );
 			$raw->setAccessible( true );
 			$batch = $raw->invoke( null, array(), $after[0], $after[1], $after[2], 1000 );
 			foreach ( $batch as $row ) {
