@@ -13,7 +13,7 @@ The shared end-to-end tests every Performant plugin runs. They encode the factor
 | `frontend-zero.spec.ts` | no added front-end queries; time recorded, not gated (row 109) | present |
 | `textdomain.spec.ts` | no early text-domain loading notices in a non-English locale; our screen's heading translated | present |
 | `a11y.spec.ts` | axe-core on each of our screens: no serious or critical violations | present |
-| `admin-visual.spec.ts` | screenshots of our screens, left-to-right and right-to-left | present |
+| `admin-visual.spec.ts` | screenshots of our screens, left-to-right and right-to-left | present; right-to-left is forced through the locale's direction (no language pack installed), so the translated RTL strings are not verified |
 | `no-email.spec.ts` | no `wp_mail()` call SPEC does not name | with the first setting |
 | `upgrade.spec.ts` | upgrading from every released version keeps data and settings | after the first release |
 
