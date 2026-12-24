@@ -69,6 +69,8 @@ test.describe( 'Org pain suite: our entry points', () => {
 		await anonymous.dispose();
 	} );
 	test( 'refuse a subscriber with a valid nonce of their own, and change nothing', async ( { browser, baseURL } ) => {
+		// An aborted earlier run can leave the user behind; delete it first (no user is not an error here).
+		wpCli( 'user delete e2e-sec-sub --yes' );
 		wpCli( 'user create e2e-sec-sub e2e-sec-sub@example.com --role=subscriber --user_pass=e2e-sec-sub-pass' );
 		const stored = () =>
 			wpCli(
