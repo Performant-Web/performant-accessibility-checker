@@ -32,6 +32,8 @@ test.describe( 'Must never 1 and 5: nothing of ours reaches a visitor', () => {
 
 	test.afterAll( async ( { requestUtils } ) => {
 		await setFix( requestUtils, false );
+		// Only the row the scan test made for this post, and even when that test failed halfway.
+		wpCli( `eval 'global $wpdb; $wpdb->delete( $wpdb->prefix . "perfa11y_pages", array( "url" => get_permalink( ${ postId } ) ) );'` );
 		await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/posts/${ postId }`, params: { force: true } } );
 		if ( mediaId ) {
 			await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/media/${ mediaId }`, params: { force: true } } );
@@ -84,6 +86,5 @@ test.describe( 'Must never 1 and 5: nothing of ours reaches a visitor', () => {
 		expect( await page.evaluate( () => [ ...Object.keys( localStorage ), ...Object.keys( sessionStorage ) ].filter( ( k ) => /perfa11y/i.test( k ) ) ), 'browser storage of ours' ).toEqual( [] );
 		expect( ( await context.cookies() ).filter( ( c ) => OURS.test( c.name ) ), 'cookies of ours' ).toEqual( [] );
 		await context.close();
-		wpCli( 'eval \'global $wpdb; $wpdb->query( "DELETE FROM {$wpdb->prefix}perfa11y_pages" );\'' );
 	} );
 } );

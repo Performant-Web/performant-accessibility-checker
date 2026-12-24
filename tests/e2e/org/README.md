@@ -13,11 +13,11 @@ The shared end-to-end tests every Performant plugin runs. They encode the factor
 | `frontend-zero.spec.ts` | no added front-end queries; time recorded, not gated (row 109) | present |
 | `textdomain.spec.ts` | no early text-domain loading notices in a non-English locale; our screen's heading translated | present |
 | `a11y.spec.ts` | axe-core on each of our screens: no serious or critical violations | present |
-| `admin-visual.spec.ts` | screenshots of our screens, left-to-right and right-to-left | present |
+| `admin-visual.spec.ts` | screenshots of our screens, left-to-right and right-to-left | left-to-right present; right-to-left **not verified**: WordPress turns it on only with an installed RTL language pack, which the test site can't download (#90) |
 | `no-email.spec.ts` | no `wp_mail()` call SPEC does not name | with the first setting |
 | `upgrade.spec.ts` | upgrading from every released version keeps data and settings | after the first release |
 
-`textdomain`, `a11y` and `admin-visual` are adapted to Tools → Accessibility Checker and its tabs; `admin-visual` attaches screenshots and checks overflow and direction rather than comparing pixels.
+`textdomain`, `a11y` and `admin-visual` are adapted to Tools → Accessibility Checker and its tabs; `admin-visual` attaches screenshots and checks overflow rather than comparing pixels.
 
 The test-only fixtures in `tests/e2e/fixtures/` are copied into the tests site's `mu-plugins` by the spec that needs them, and removed after it. `no-outbound.spec.ts`, `autoload.spec.ts` and `lifecycle.spec.ts` share the main flow in `tests/e2e/utils/main-flow.ts`.
 

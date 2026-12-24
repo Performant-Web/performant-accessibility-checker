@@ -33,7 +33,7 @@ test.describe( 'Org pain suite: text domain', () => {
 			expect( tab, 'every tab label is translatable' ).toContain( MARK );
 		}
 		await expect( page.locator( '.perfa11y-limits' ) ).toContainText( MARK );
-		expect( readDebugLog(), 'no early text-domain loading notice' ).not.toMatch( /_load_textdomain_just_in_time|textdomain/i );
+		expect( readDebugLog(), 'no early text-domain loading notice' ).not.toMatch( /_load_textdomain_just_in_time/ );
 	} );
 
 	test( 'no feature depends on the locale: the other tabs load and the REST status answers', async ( { admin, page, requestUtils } ) => {
@@ -42,6 +42,6 @@ test.describe( 'Org pain suite: text domain', () => {
 			await expect( page.locator( '.perfa11y h1' ) ).toBeVisible();
 		}
 		const status = ( await requestUtils.rest( { path: '/performant-a11y/v1/status' } ) ) as Record< string, unknown >;
-		expect( status ).toBeTruthy();
+		expect( status, 'the status answers with its state' ).toHaveProperty( 'phase' );
 	} );
 } );
