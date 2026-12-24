@@ -12,7 +12,7 @@ use RecursiveIteratorIterator;
 use WP_UnitTestCase;
 
 /**
- * Reads every PHP file under src/, assets/admin.js and readme.txt for the banned words.
+ * Reads every PHP file under src/, assets/admin*.js and readme.txt for the banned words.
  */
 class StringsTest extends WP_UnitTestCase {
 
@@ -52,7 +52,11 @@ class StringsTest extends WP_UnitTestCase {
 				$files[] = substr( $file->getPathname(), strlen( PERFA11Y_DIR ) + 1 );
 			}
 		}
-		foreach ( array( 'assets/admin.js', 'readme.txt' ) as $relative ) {
+		$scripts = array_map(
+			static fn( $path ) => 'assets/' . basename( $path ),
+			(array) glob( PERFA11Y_DIR . '/assets/admin*.js' )
+		);
+		foreach ( array_merge( $scripts, array( 'readme.txt' ) ) as $relative ) {
 			if ( is_readable( PERFA11Y_DIR . '/' . $relative ) ) {
 				$files[] = $relative;
 			}
