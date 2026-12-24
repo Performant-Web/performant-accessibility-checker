@@ -207,4 +207,103 @@ class PagesTableTest extends WP_UnitTestCase {
 		$table->no_items();
 		$this->assertSame( 'No pages match these filters.', ob_get_clean() );
 	}
+
+	/**
+	 * Render the table for the current query arguments and return its HTML.
+	 */
+	private function html(): string {
+		$table = new PagesTable();
+		$table->prepare_items();
+		ob_start();
+		$table->display();
+		return (string) ob_get_clean();
+	}
+
+	public function test_changed_since_scan_label_only_when_modified_after_scan(): void {
+		$_GET = array();
+
+		$this->clear();
+		$this->row(
+			'http://e.test/changed/',
+			array(
+				'scan_status' => 'ok',
+				'scanned'     => '2024-01-01 00:00:00',
+				'modified'    => '2024-02-01 00:00:00',
+			)
+		);
+		$this->assertStringContainsString( 'Changed since scan', $this->html() );
+
+		$this->clear();
+		$this->row(
+			'http://e.test/unchanged/',
+			array(
+				'scan_status' => 'ok',
+				'scanned'     => '2024-02-01 00:00:00',
+				'modified'    => '2024-01-01 00:00:00',
+			)
+		);
+		$html = $this->html();
+		$this->assertStringContainsString( 'Scanned', $html );
+		$this->assertStringNotContainsString( 'Changed since scan', $html );
+
+		$this->clear();
+		$this->row(
+			'http://e.test/new/',
+			array(
+				'scan_status' => 'new',
+				'scanned'     => null,
+				'modified'    => '2024-02-01 00:00:00',
+			)
+		);
+		$html = $this->html();
+		$this->assertStringContainsString( 'Not scanned', $html );
+		$this->assertStringNotContainsString( 'Changed since scan', $html );
+	}
+
+	public function test_sort_by_scanned_in_both_directions(): void {
+		$this->row(
+			'http://e.test/early/',
+			array(
+				'scan_status' => 'ok',
+				'scanned'     => '2024-01-01 00:00:00',
+			)
+		);
+		$this->row(
+			'http://e.test/late/',
+			array(
+				'scan_status' => 'ok',
+				'scanned'     => '2024-03-01 00:00:00',
+			)
+		);
+		$this->row( 'http://e.test/never/', array( 'scan_status' => 'new' ) );
+
+		// Never-scanned rows (NULL) sort last descending. Ascending they sort first, because NULL is the lowest value.
+		// The issue allowed asserting this as-is rather than changing the product.
+		$this->assertSame(
+			array(
+				'http://e.test/late/',
+				'http://e.test/early/',
+				'http://e.test/never/',
+			),
+			$this->urls(
+				array(
+					'orderby' => 'scanned',
+					'order'   => 'desc',
+				)
+			)
+		);
+		$this->assertSame(
+			array(
+				'http://e.test/never/',
+				'http://e.test/early/',
+				'http://e.test/late/',
+			),
+			$this->urls(
+				array(
+					'orderby' => 'scanned',
+					'order'   => 'asc',
+				)
+			)
+		);
+	}
 }
