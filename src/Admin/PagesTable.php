@@ -60,22 +60,6 @@ final class PagesTable extends WP_List_Table {
 	}
 
 	/**
-	 * Shown as in SPEC F3.
-	 *
-	 * @return array<string,string>
-	 */
-	public static function status_labels(): array {
-		return array(
-			'new'      => __( 'Not scanned', 'performant-accessibility-checker' ),
-			'timeout'  => __( 'No answer', 'performant-accessibility-checker' ),
-			'http'     => __( 'Error page', 'performant-accessibility-checker' ),
-			'redirect' => __( 'Redirects', 'performant-accessibility-checker' ),
-			'failed'   => __( 'Scanner error', 'performant-accessibility-checker' ),
-			'ok'       => __( 'Scanned', 'performant-accessibility-checker' ),
-		);
-	}
-
-	/**
 	 * The columns.
 	 *
 	 * @return array<string,string>
@@ -214,7 +198,7 @@ final class PagesTable extends WP_List_Table {
 		$rules = $wpdb->get_col( "SELECT DISTINCT rule FROM {$finds} WHERE ignored = 0 ORDER BY rule" );
 		$types = $wpdb->get_col( "SELECT DISTINCT object_subtype FROM {$pages} WHERE object_subtype <> '' ORDER BY object_subtype" );
 
-		$statuses = self::status_labels();
+		$statuses = PageStatus::labels();
 		$kinds    = array( 'home' => __( 'Home', 'performant-accessibility-checker' ) ) + array_combine( (array) $types, (array) $types );
 		$rule_map = array_combine( (array) $rules, (array) $rules );
 
@@ -279,60 +263,13 @@ final class PagesTable extends WP_List_Table {
 	 * @param array<string,mixed> $item The row.
 	 */
 	protected function column_status( $item ): string {
-		$labels = self::status_labels();
+		$labels = PageStatus::labels();
 		$out    = esc_html( $labels[ $item['scan_status'] ] ?? $item['scan_status'] );
 		if ( ! empty( $item['scanned'] ) && $item['modified'] > $item['scanned'] ) {
 			$out .= '<br><em>' . esc_html__( 'Changed since scan', 'performant-accessibility-checker' ) . '</em>';
 		}
-		$reason = self::reason( $item );
+		$reason = PageStatus::reason( $item );
 		return '' === $reason ? $out : $out . '<br><span class="perfa11y-reason">' . esc_html( $reason ) . '</span>';
-	}
-
-	/**
-	 * Why a page is not `ok` (SPEC must-never 7).
-	 *
-	 * @param array<string,mixed> $item The row.
-	 */
-	public static function reason( array $item ): string {
-		$detail = (string) ( $item['scan_detail'] ?? '' );
-		switch ( $item['scan_status'] ) {
-			case 'timeout':
-				return __( 'No answer from this page within the time limit.', 'performant-accessibility-checker' );
-			case 'http':
-				/* translators: %s: HTTP status code. */
-				return sprintf( __( 'The page answered with status %s.', 'performant-accessibility-checker' ), $detail );
-			case 'redirect':
-				/* translators: %s: address. */
-				return sprintf( __( 'It sends visitors to %s.', 'performant-accessibility-checker' ), $detail );
-			case 'failed':
-				return $detail;
-			default:
-				return '';
-		}
-	}
-
-	/**
-	 * What to do about a page that is not `ok` (SPEC F3), empty when there is nothing to do.
-	 *
-	 * @param string $status The scan status.
-	 */
-	public static function fix( string $status ): string {
-		switch ( $status ) {
-			case 'timeout':
-				return sprintf(
-					/* translators: %d: seconds. */
-					__( 'No answer from this page within %d seconds. Common causes: a caching or speed plugin served a stored copy or held back scripts (exclude addresses that contain perfa11y_scan); the site forbids showing its pages in a frame (X-Frame-Options: DENY or a frame-ancestors rule); the theme does not call wp_footer().', 'performant-accessibility-checker' ),
-					(int) ( Screen::frame_timeout() / 1000 )
-				);
-			case 'http':
-				return __( 'Open the page in a private window to see what visitors get.', 'performant-accessibility-checker' );
-			case 'redirect':
-				return __( 'This address sends visitors elsewhere, so there is nothing to scan here.', 'performant-accessibility-checker' );
-			case 'failed':
-				return __( 'Scan this page again. If it fails again, copy the diagnostics and ask for help.', 'performant-accessibility-checker' );
-			default:
-				return '';
-		}
 	}
 
 	/**

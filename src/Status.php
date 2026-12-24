@@ -44,7 +44,7 @@ final class Status {
 		}
 		$last = ! empty( $state['last']['finished'] );
 		if ( $last && self::no_answer( (int) ( $state['last']['started'] ?? 0 ) ) ) {
-			return self::make( 'amber', __( 'The scanner got no answer from any page.', 'performant-accessibility-checker' ), Admin\PagesTable::fix( 'timeout' ) );
+			return self::make( 'amber', __( 'The scanner got no answer from any page.', 'performant-accessibility-checker' ), Admin\PageStatus::fix( 'timeout' ) );
 		}
 		$total = (int) ( $state['public_total'] ?? 0 );
 		if ( $total > Pages::cap() ) {
