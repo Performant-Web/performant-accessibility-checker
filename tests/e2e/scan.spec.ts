@@ -7,9 +7,12 @@ const SCREEN = 'page=performant-accessibility-checker';
 
 type Row = { url: string; scan_status: string; issues: string };
 
+// Keyed by the last path segment; the home page (lab-clean, the static front page) has none.
 function rows(): Record< string, Row > {
 	const list: Row[] = JSON.parse( wpCli( 'eval \'global $wpdb; echo wp_json_encode( $wpdb->get_results( "SELECT * FROM " . $wpdb->prefix . "perfa11y_pages", ARRAY_A ) );\'' ) );
-	return Object.fromEntries( list.map( ( r ) => [ r.url.replace( /\/$/, '' ).split( '/' ).pop() as string, r ] ) );
+	return Object.fromEntries(
+		list.map( ( r ) => [ new URL( r.url ).pathname.replace( /\/$/, '' ).split( '/' ).pop() || 'lab-clean', r ] )
+	);
 }
 
 test.describe( 'F3 the scan in the browser', () => {
@@ -55,7 +58,7 @@ test.describe( 'F3 the scan in the browser', () => {
 		await expect.poll( () => JSON.parse( wpCli( 'option get perfa11y_state' ) ).phase, { timeout: 200_000 } ).toBe( 'finished' );
 
 		const r = rows();
-		expect( r[ 'lab-clean' ]?.scan_status ?? Object.values( r )[ 0 ].scan_status ).toBe( 'ok' );
+		expect( r[ 'lab-clean' ].scan_status ).toBe( 'ok' );
 		expect( r[ 'lab-six' ].scan_status ).toBe( 'ok' );
 		expect( Number( r[ 'lab-six' ].issues ) ).toBe( 6 );
 		expect( r[ 'lab-review' ].scan_status ).toBe( 'ok' );
