@@ -196,6 +196,41 @@ class CliTest extends WP_UnitTestCase {
 		$this->assertSame( $sorted, $seen );
 	}
 
+	public function test_list_json_prints_one_object_per_finding_with_the_eight_keys(): void {
+		$six  = $this->page( 'lab-six' );
+		$many = $this->page( 'lab-many' );
+		$this->finding( $many, 'image-alt' );
+		$this->finding( $six, 'image-alt' );
+		ob_start();
+		( new Cli() )->list_(
+			array(),
+			array(
+				'rule'   => 'image-alt',
+				'format' => 'json',
+			)
+		);
+		$out  = (string) ob_get_clean();
+		$data = json_decode( $out, true );
+		$this->assertIsArray( $data, $out );
+		$this->assertCount( 2, $data );
+		foreach ( $data as $row ) {
+			$this->assertSame( array( 'url', 'rule', 'kind', 'impact', 'wcag', 'elements', 'ignored', 'scanned' ), array_keys( $row ) );
+		}
+		$this->assertStringContainsString( 'lab-six', $data[0]['url'] );
+	}
+
+	public function test_list_json_with_no_findings_prints_an_empty_array(): void {
+		ob_start();
+		( new Cli() )->list_(
+			array(),
+			array(
+				'rule'   => 'image-alt',
+				'format' => 'json',
+			)
+		);
+		$this->assertSame( "[]\n", ob_get_clean() );
+	}
+
 	public function test_cleanup_without_network_flag_is_an_argument_error(): void {
 		$this->assertIsString( Cleanup::error( array() ) );
 	}
