@@ -192,37 +192,13 @@ final class PagesTable extends WP_List_Table {
 		if ( 'top' !== $which ) {
 			return;
 		}
-		global $wpdb;
-		$pages = Lifecycle::table( 'pages' );
-		$finds = Lifecycle::table( 'findings' );
-		$rules = $wpdb->get_col( "SELECT DISTINCT rule FROM {$finds} WHERE ignored = 0 ORDER BY rule" );
-		$types = $wpdb->get_col( "SELECT DISTINCT object_subtype FROM {$pages} WHERE object_subtype <> '' ORDER BY object_subtype" );
-
-		$statuses = PageStatus::labels();
-		$kinds    = array( 'home' => __( 'Home', 'performant-accessibility-checker' ) ) + array_combine( (array) $types, (array) $types );
-		$rule_map = array_combine( (array) $rules, (array) $rules );
-
-		$this->select( 'status', __( 'All statuses', 'performant-accessibility-checker' ), $statuses );
-		$this->select( 'rule', __( 'All rules', 'performant-accessibility-checker' ), $rule_map );
-		$this->select( 'post_type', __( 'All types', 'performant-accessibility-checker' ), $kinds );
-		submit_button( __( 'Filter', 'performant-accessibility-checker' ), '', 'filter_action', false );
-	}
-
-	/**
-	 * One filter dropdown.
-	 *
-	 * @param string               $name  Query argument.
-	 * @param string               $all   Label of the empty choice.
-	 * @param array<string,string> $items Value => label.
-	 */
-	private function select( string $name, string $all, array $items ): void {
-		$current = $this->arg( $name );
-		echo '<label class="screen-reader-text" for="perfa11y-f-' . esc_attr( $name ) . '">' . esc_html( $all ) . '</label>';
-		echo '<select name="' . esc_attr( $name ) . '" id="perfa11y-f-' . esc_attr( $name ) . '"><option value="">' . esc_html( $all ) . '</option>';
-		foreach ( $items as $value => $label ) {
-			echo '<option value="' . esc_attr( (string) $value ) . '"' . selected( $current, (string) $value, false ) . '>' . esc_html( $label ) . '</option>';
-		}
-		echo '</select> ';
+		PagesFilter::render(
+			array(
+				'status'    => $this->arg( 'status' ),
+				'rule'      => $this->arg( 'rule' ),
+				'post_type' => $this->arg( 'post_type' ),
+			)
+		);
 	}
 
 	/**
