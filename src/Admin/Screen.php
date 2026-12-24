@@ -59,7 +59,7 @@ final class Screen {
 	}
 
 	/**
-	 * Our stylesheet, on our screen only.
+	 * Our stylesheet and scripts, on our screen only.
 	 *
 	 * @param string $suffix The current screen's hook suffix.
 	 */
@@ -67,6 +67,8 @@ final class Screen {
 		if ( $suffix === self::$hook ) {
 			wp_enqueue_style( 'perfa11y-admin', plugins_url( 'assets/admin.css', PERFA11Y_FILE ), array(), PERFA11Y_VERSION );
 			wp_enqueue_script( 'perfa11y-admin', plugins_url( 'assets/admin.js', PERFA11Y_FILE ), array( 'wp-api-fetch' ), PERFA11Y_VERSION, true );
+			wp_enqueue_script( 'perfa11y-admin-scan', plugins_url( 'assets/admin-scan.js', PERFA11Y_FILE ), array( 'perfa11y-admin' ), PERFA11Y_VERSION, true );
+			wp_enqueue_script( 'perfa11y-admin-tabs', plugins_url( 'assets/admin-tabs.js', PERFA11Y_FILE ), array( 'perfa11y-admin' ), PERFA11Y_VERSION, true );
 			wp_add_inline_script( 'perfa11y-admin', 'window.perfa11yScan = ' . wp_json_encode( self::settings() ) . ';', 'before' );
 		}
 	}

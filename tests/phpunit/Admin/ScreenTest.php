@@ -15,14 +15,36 @@ use WP_UnitTestCase;
  */
 class ScreenTest extends WP_UnitTestCase {
 
+	public function set_up(): void {
+		parent::set_up();
+		$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+	}
+
 	public function test_admin_css_is_3_kb_or_less_gzipped(): void {
 		$css = (string) file_get_contents( PERFA11Y_DIR . '/assets/admin.css' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		$this->assertLessThanOrEqual( 3072, strlen( (string) gzencode( $css, 9 ) ) );
 	}
 
-	public function test_admin_js_is_10_kb_or_less_gzipped(): void {
-		$js = (string) file_get_contents( PERFA11Y_DIR . '/assets/admin.js' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-		$this->assertLessThanOrEqual( 10240, strlen( (string) gzencode( $js, 9 ) ) );
+	public function test_admin_scripts_are_10_kb_or_less_gzipped_together(): void {
+		$total = 0;
+		foreach ( array( 'admin', 'admin-scan', 'admin-tabs' ) as $name ) {
+			$js     = (string) file_get_contents( PERFA11Y_DIR . '/assets/' . $name . '.js' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+			$total += strlen( (string) gzencode( $js, 9 ) );
+		}
+		$this->assertLessThanOrEqual( 10240, $total );
+	}
+
+	public function test_admin_scripts_are_enqueued_on_our_screen(): void {
+		$property = new \ReflectionProperty( Screen::class, 'hook' );
+		$property->setAccessible( true );
+		$property->setValue( null, 'tools_page_' . Screen::SLUG );
+		Screen::enqueue( 'tools_page_' . Screen::SLUG );
+		foreach ( array( 'perfa11y-admin', 'perfa11y-admin-scan', 'perfa11y-admin-tabs' ) as $handle ) {
+			$this->assertTrue( wp_script_is( $handle, 'enqueued' ), $handle );
+		}
+		$scripts = wp_scripts();
+		$this->assertContains( 'perfa11y-admin', $scripts->registered['perfa11y-admin-scan']->deps );
+		$this->assertContains( 'perfa11y-admin', $scripts->registered['perfa11y-admin-tabs']->deps );
 	}
 
 	public function test_frame_timeout_is_held_to_its_range(): void {
@@ -33,8 +55,10 @@ class ScreenTest extends WP_UnitTestCase {
 		$this->assertSame( 90000, Screen::frame_timeout() );
 	}
 
-	public function test_admin_js_is_not_enqueued_on_the_dashboard(): void {
+	public function test_admin_scripts_are_not_enqueued_on_the_dashboard(): void {
 		Screen::enqueue( 'index.php' );
-		$this->assertFalse( wp_script_is( 'perfa11y-admin', 'enqueued' ) );
+		foreach ( array( 'perfa11y-admin', 'perfa11y-admin-scan', 'perfa11y-admin-tabs' ) as $handle ) {
+			$this->assertFalse( wp_script_is( $handle, 'enqueued' ), $handle );
+		}
 	}
 }
