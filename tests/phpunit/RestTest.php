@@ -152,14 +152,22 @@ class RestTest extends WP_UnitTestCase {
 	}
 
 	public function test_cancel_clears_the_queue_and_ends_the_scan(): void {
-		$this->start_scanning();
-		$page = $this->call( 'POST', '/scan/step' )->get_data()['page'];
-		$this->result( $page, $this->fixture( 'lab-six' ) );
+		$this->start_scanning( 6 );
+		global $wpdb;
+		$per_page = 0;
+		for ( $i = 0; $i < 4; $i++ ) {
+			$page = $this->call( 'POST', '/scan/step' )->get_data()['page'];
+			$this->result( $page, $this->fixture( 'lab-six' ) );
+			if ( 0 === $i ) {
+				$per_page = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Lifecycle::table( 'findings' ) );
+			}
+		}
+		$this->assertGreaterThan( 0, $per_page );
 		$this->assertSame( 200, $this->call( 'POST', '/scan/cancel' )->get_status() );
 		$this->assertSame( 'cancelled', State::get()['phase'] );
-		global $wpdb;
-		$this->assertSame( 0, (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Lifecycle::table( 'pages' ) . ' WHERE queued = 1' ) );
-		$this->assertSame( 6, (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Lifecycle::table( 'findings' ) ) );
+		$this->assertSame( 0, (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Lifecycle::table( 'pages' ) . ' WHERE queued = 1' ), 'no page stays queued' );
+		$this->assertSame( 4 * $per_page, (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Lifecycle::table( 'findings' ) ), 'the 4 scanned pages keep their findings' );
+		$this->assertSame( 4, (int) $wpdb->get_var( 'SELECT COUNT(DISTINCT page_id) FROM ' . Lifecycle::table( 'findings' ) ) );
 		$this->assertSame( 409, $this->call( 'POST', '/scan/step' )->get_status() );
 		$this->assertSame( 'perfa11y_no_scan', $this->call( 'POST', '/scan/step' )->as_error()->get_error_code() );
 		$this->assertSame( 200, $this->call( 'POST', '/scan/cancel' )->get_status() );
@@ -171,6 +179,18 @@ class RestTest extends WP_UnitTestCase {
 		$second = $this->call( 'POST', '/scan/step' )->get_data()['page'];
 		$this->assertSame( $first['id'], $second['id'] );
 		$this->assertStringContainsString( 'perfa11y_scan=', $second['url'] );
+
+		$data = array();
+		for ( $i = 0; $i < 20; $i++ ) {
+			$data = $this->call( 'POST', '/scan/step' )->get_data();
+			if ( 'finished' === $data['phase'] ) {
+				break;
+			}
+			$this->result( $data['page'], $this->fixture( 'lab-clean' ) );
+		}
+		$this->assertSame( 'finished', $data['phase'] );
+		$state = State::get();
+		$this->assertSame( $state['total'], $state['done'] );
 	}
 
 	public function test_bad_token_and_large_body_store_nothing(): void {
@@ -331,14 +351,23 @@ class RestTest extends WP_UnitTestCase {
 		$this->make_posts( 500 );
 		$this->call( 'POST', '/scan', array( 'scope' => 'all' ) );
 		$count = 0;
+		global $wpdb;
 		$tally = static function ( $sql ) use ( &$count ) {
 			++$count;
 			return $sql;
 		};
-		add_filter( 'query', $tally );
+		// SPEC §10: queries of ours, those naming our tables or options (not WordPress's own reads).
+		$ours_count = 0;
+		$ours       = static function ( $sql ) use ( &$ours_count, $wpdb ) {
+			if ( false !== strpos( $sql, $wpdb->prefix . 'perfa11y_' ) || false !== strpos( $sql, 'perfa11y_state' ) || false !== strpos( $sql, 'perfa11y_log' ) ) {
+				++$ours_count;
+			}
+			return $sql;
+		};
+		add_filter( 'query', $ours );
 		$this->call( 'POST', '/scan/step' );
-		remove_filter( 'query', $tally );
-		$this->assertLessThanOrEqual( 8 + 12, $count, 'inventory step (includes WordPress own reads)' );
+		remove_filter( 'query', $ours );
+		$this->assertLessThanOrEqual( 8, $ours_count, 'inventory step, queries of ours' );
 		$this->call( 'POST', '/scan/step' );
 
 		$count = 0;

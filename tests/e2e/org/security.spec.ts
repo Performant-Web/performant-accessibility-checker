@@ -1,5 +1,6 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
-import { securityProbe } from '../utils/debug-log';
+import { securityProbe, wpCli } from '../utils/debug-log';
+import { submitLoginForm } from '../utils/login';
 import { setPluginStatus } from '../utils/main-flow';
 
 // Org pain suite, security (QUALITY §3, SPEC §13): every entry point of ours refuses anonymous users,
@@ -66,5 +67,32 @@ test.describe( 'Org pain suite: our entry points', () => {
 			expect( wrong.status(), `${ method } ${ route } with a wrong nonce` ).toBe( 403 );
 		}
 		await anonymous.dispose();
+	} );
+	test( 'refuse a subscriber with a valid nonce of their own, and change nothing', async ( { browser, baseURL } ) => {
+		wpCli( 'user create e2e-sec-sub e2e-sec-sub@example.com --role=subscriber --user_pass=e2e-sec-sub-pass' );
+		const stored = () =>
+			wpCli(
+				'eval \'global $wpdb; $p = $wpdb->prefix . "perfa11y_"; echo wp_json_encode( array( $wpdb->get_results( "SELECT * FROM {$p}pages", ARRAY_A ), $wpdb->get_results( "SELECT * FROM {$p}findings", ARRAY_A ), $wpdb->get_results( "SELECT option_name, option_value FROM $wpdb->options WHERE option_name LIKE \\"perfa11y\\\\_%\\" ORDER BY option_name", ARRAY_A ) ) );\''
+			);
+		const before = stored();
+		const context = await browser.newContext( { storageState: { cookies: [], origins: [] }, baseURL } );
+		try {
+			const page = await context.newPage();
+			await submitLoginForm( page, 'e2e-sec-sub', 'e2e-sec-sub-pass' );
+			await page.goto( '/wp-admin/profile.php' );
+			const nonce = await page.evaluate( async () => ( await fetch( '/wp-admin/admin-ajax.php?action=rest-nonce' ) ).text() );
+			expect( nonce, 'the subscriber has a REST nonce' ).toMatch( /^[a-f0-9]{10}$/ );
+			const calls = REST.filter( ( route ) => route !== '/performant-a11y/v1' && ! route.includes( '(?P<' ) );
+			for ( const route of calls ) {
+				const method = route.endsWith( '/status' ) || route.endsWith( '/preview' ) ? 'GET' : 'POST';
+				const data = { scope: 'all', id: 1, alt: 'x', ids: [ 1 ], on: true, rule: 'x', keep_data: true, fix: 'alt-from-library' };
+				const response = await page.request.fetch( `/?rest_route=${ encodeURIComponent( route ) }`, { method, headers: { 'X-WP-Nonce': nonce }, data } );
+				expect( response.status(), `${ method } ${ route } as a subscriber with a valid nonce` ).toBe( 403 );
+			}
+		} finally {
+			await context.close();
+			wpCli( 'user delete e2e-sec-sub --yes' );
+		}
+		expect( stored() ).toBe( before );
 	} );
 } );
