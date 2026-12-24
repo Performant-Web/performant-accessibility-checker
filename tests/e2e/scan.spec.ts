@@ -110,3 +110,94 @@ test.describe( 'F3 the scan in the browser', () => {
 		expect( wpCli( 'option get perfa11y_state' ) ).toBe( before );
 	} );
 } );
+
+// SPEC §12 edge cases (#54, #90), on pages this describe makes and deletes itself, without the lab.
+test.describe( 'F3 the scan in the browser: edge cases', () => {
+	test.describe.configure( { timeout: 240_000 } );
+	const made: number[] = [];
+
+	// A page of raw HTML (an HTML block, so WordPress leaves the script and the markup as they are).
+	async function htmlPage( requestUtils: any, slug: string, html: string ): Promise< string > {
+		const post = await requestUtils.rest( {
+			method: 'POST',
+			path: '/wp/v2/pages',
+			data: { title: slug, slug, status: 'publish', content: `<!-- wp:html -->\n${ html }\n<!-- /wp:html -->` },
+		} );
+		made.push( post.id );
+		return post.link;
+	}
+
+	const reset = () =>
+		wpCli( 'eval \'global $wpdb; $wpdb->query( "DELETE FROM {$wpdb->prefix}perfa11y_pages" ); $wpdb->query( "DELETE FROM {$wpdb->prefix}perfa11y_findings" ); delete_option( "perfa11y_state" );\'' );
+
+	test.beforeEach( reset );
+
+	test.afterAll( async ( { requestUtils } ) => {
+		reset();
+		for ( const id of made ) {
+			await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/pages/${ id }`, params: { force: true } } );
+		}
+	} );
+
+	const finished = () =>
+		expect.poll( () => JSON.parse( wpCli( 'option get perfa11y_state' ) || '{}' ).phase, { timeout: 200_000 } ).toBe( 'finished' );
+
+	test( 'a page with 50,000 elements finishes or times out, and the scan goes on to the next page', async ( { admin, page, requestUtils } ) => {
+		await htmlPage(
+			requestUtils,
+			'edge-huge',
+			'<div id="huge"></div><script>( function () { var h = document.getElementById( "huge" ); for ( var i = 0; i !== 50000; i++ ) { h.appendChild( document.createElement( "span" ) ); } } )();</script>'
+		);
+		await htmlPage( requestUtils, 'edge-after', '<p>The page after the huge one.</p>' );
+		await admin.visitAdminPage( 'tools.php', SCREEN );
+		await page.getByRole( 'button', { name: 'Scan site' } ).click();
+		await finished();
+		const r = rows();
+		expect( [ 'ok', 'timeout' ], 'the huge page ends' ).toContain( r[ 'edge-huge' ].scan_status );
+		expect( r[ 'edge-after' ].scan_status, 'the scan went on' ).toBe( 'ok' );
+		const state = JSON.parse( wpCli( 'option get perfa11y_state' ) );
+		expect( state.done ).toBe( state.total );
+	} );
+
+	test( 'a page that posts its own message to the parent is ignored', async ( { admin, page, requestUtils } ) => {
+		// The forged answer claims a clean page; the real one has an image with no text alternative.
+		const url = await htmlPage(
+			requestUtils,
+			'edge-forger',
+			'<img src="/wp-includes/images/w-logo-blue.png"><script>window.parent.postMessage( { token: "forged", outcome: "ok", violations: [], incomplete: [] }, "*" );</script>'
+		);
+		wpCli( `eval 'global $wpdb; $u = "${ url }"; $wpdb->replace( $wpdb->prefix . "perfa11y_pages", array( "url_hash" => \\Performant\\AccessibilityChecker\\Pages::hash( $u ), "url" => $u ) );'` );
+		await admin.visitAdminPage( 'tools.php', SCREEN + '&tab=pages' );
+		const row = page.locator( '.wp-list-table tbody tr' ).filter( { hasText: 'edge-forger' } );
+		await row.hover();
+		await row.getByRole( 'link', { name: 'Scan this page' } ).click();
+		await expect.poll( () => rows()[ 'edge-forger' ]?.scan_status, { timeout: 60_000 } ).toBe( 'ok' );
+		expect( Number( rows()[ 'edge-forger' ].issues ), 'the real result, not the forged one' ).toBeGreaterThanOrEqual( 1 );
+	} );
+
+	test( 'two holder tabs at once: each page stored whole and done never above total', async ( { admin, page, context, requestUtils } ) => {
+		await htmlPage( requestUtils, 'edge-tabs', '<img src="/wp-includes/images/w-logo-blue.png"><p>Two tabs.</p>' );
+		await admin.visitAdminPage( 'tools.php', SCREEN );
+		await page.getByRole( 'button', { name: 'Scan site' } ).click();
+		const second = await context.newPage();
+		await second.goto( page.url() );
+		const seen: { done: number; total: number }[] = [];
+		await expect
+			.poll(
+				() => {
+					const state = JSON.parse( wpCli( 'option get perfa11y_state' ) || '{}' );
+					seen.push( { done: state.done, total: state.total } );
+					return state.phase;
+				},
+				{ timeout: 200_000 }
+			)
+			.toBe( 'finished' );
+		await second.close();
+		expect( seen.filter( ( s ) => s.done > s.total ), 'done never exceeds total' ).toEqual( [] );
+		const r = rows();
+		expect( r[ 'edge-tabs' ].scan_status ).toBe( 'ok' );
+		const stored = wpCli( `eval 'global $wpdb; echo (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}perfa11y_findings f JOIN {$wpdb->prefix}perfa11y_pages p ON p.id = f.page_id WHERE p.url = %s AND f.kind = %s AND f.ignored = 0", "${ r[ 'edge-tabs' ].url }", "issue" ) );'` );
+		expect( Number( r[ 'edge-tabs' ].issues ), 'the page count matches its stored findings' ).toBeGreaterThanOrEqual( 1 );
+		expect( Number( stored ), 'findings stored whole' ).toBe( Number( r[ 'edge-tabs' ].issues ) );
+	} );
+} );
