@@ -192,4 +192,35 @@ class RequestTest extends WP_UnitTestCase {
 		$source = (string) file_get_contents( PERFA11Y_DIR . '/assets/runner.js' );
 		$this->assertLessThanOrEqual( 3072, strlen( (string) gzencode( $source, 9 ) ) );
 	}
+
+	public function test_a_site_in_a_subdirectory_scans_its_own_address() {
+		$this->set_permalink_structure( '/%postname%/' );
+		$home = 'http://example.org/blog';
+		$set  = static fn() => $home;
+		add_filter( 'pre_option_home', $set );
+		add_filter( 'pre_option_siteurl', $set );
+		try {
+			$id    = $this->row( home_url( '/hello/' ) );
+			$token = Token::issue( $id );
+			$out   = $this->serve( '/blog/hello/?' . Request::ARG . '=' . $token, $token );
+			$this->assertSame( 'http://example.org/blog/hello/', home_url( '/hello/' ) );
+			$this->assertStringContainsString( 'runner.js', $out );
+			$this->assertSame( 2, substr_count( $out, '<script' ) );
+			$this->assertStringContainsString( 'data-page="' . $id . '"', $out );
+		} finally {
+			remove_filter( 'pre_option_home', $set );
+			remove_filter( 'pre_option_siteurl', $set );
+		}
+	}
+
+	public function test_a_non_ascii_address_is_scanned_as_wordpress_returns_it() {
+		$this->set_permalink_structure( '/%postname%/' );
+		// WordPress returns a non-ASCII slug percent-encoded; the row and the request both carry that form.
+		$path  = '/caf%C3%A9-m%C3%BCnchen/';
+		$id    = $this->row( home_url( $path ) );
+		$token = Token::issue( $id );
+		$out   = $this->serve( $path . '?' . Request::ARG . '=' . $token, $token );
+		$this->assertStringContainsString( 'runner.js', $out );
+		$this->assertStringNotContainsString( '"outcome":"redirect"', $out );
+	}
 }
