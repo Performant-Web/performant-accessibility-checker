@@ -346,4 +346,31 @@ class InventoryTest extends WP_UnitTestCase {
 			);
 		}
 	}
+
+	public function test_translations_that_are_separate_posts_are_each_their_own_row(): void {
+		$english = self::factory()->post->create(
+			array(
+				'post_title'  => 'About',
+				'post_name'   => 'about',
+				'post_type'   => 'page',
+				'post_status' => 'publish',
+			)
+		);
+		$french  = self::factory()->post->create(
+			array(
+				'post_title'  => 'À propos',
+				'post_name'   => 'a-propos',
+				'post_type'   => 'page',
+				'post_status' => 'publish',
+			)
+		);
+		update_post_meta( $french, '_translation_of', $english );
+
+		$this->run_scan();
+		$ids = array_map( 'intval', array_column( $this->rows(), 'object_id' ) );
+
+		$this->assertContains( $english, $ids );
+		$this->assertContains( $french, $ids );
+		$this->assertCount( 3, $this->rows(), 'home and the two translations' );
+	}
 }
