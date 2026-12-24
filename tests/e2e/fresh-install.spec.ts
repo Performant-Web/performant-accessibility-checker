@@ -12,7 +12,9 @@ test.describe( 'fresh install', () => {
 		await requestUtils.rest( { method: 'POST', path: '/performant-a11y/v1/scan/cancel' } );
 		wpCli( 'eval \'global $wpdb; $wpdb->query( "DELETE FROM {$wpdb->prefix}perfa11y_pages" ); $wpdb->query( "DELETE FROM {$wpdb->prefix}perfa11y_findings" ); delete_option( "perfa11y_state" );\'' );
 		// Read back what is left, so a cleanup that silently did nothing fails here, not in the next spec.
-		const left = JSON.parse( wpCli( 'eval \'global $wpdb; echo wp_json_encode( array( "state" => get_option( "perfa11y_state", null ) !== null, "pages" => (int) $wpdb->get_var( "SELECT COUNT(*) FROM " . $wpdb->prefix . "perfa11y_pages" ), "findings" => (int) $wpdb->get_var( "SELECT COUNT(*) FROM " . $wpdb->prefix . "perfa11y_findings" ) ) );\'' ) );
+		// The JSON is the last line: a PHP notice printed before it must not break the parse.
+		const output = wpCli( 'eval \'global $wpdb; echo wp_json_encode( array( "state" => get_option( "perfa11y_state", null ) !== null, "pages" => (int) $wpdb->get_var( "SELECT COUNT(*) FROM " . $wpdb->prefix . "perfa11y_pages" ), "findings" => (int) $wpdb->get_var( "SELECT COUNT(*) FROM " . $wpdb->prefix . "perfa11y_findings" ) ) );\'' );
+		const left = JSON.parse( output.trim().split( '\n' ).pop() ?? '' );
 		expect( left ).toEqual( { state: false, pages: 0, findings: 0 } );
 	} );
 
