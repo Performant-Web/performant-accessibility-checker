@@ -7,6 +7,7 @@
 
 namespace Performant\AccessibilityChecker\Tests\Admin;
 
+use Performant\AccessibilityChecker\Admin\PageStatus;
 use Performant\AccessibilityChecker\Admin\PagesTable;
 use Performant\AccessibilityChecker\Lifecycle;
 use Performant\AccessibilityChecker\Pages;
@@ -219,6 +220,17 @@ class PagesTableTest extends WP_UnitTestCase {
 		return (string) ob_get_clean();
 	}
 
+	/**
+	 * The status cell of the first row, as column_status() renders it, without the header.
+	 */
+	private function status_cell(): string {
+		$table = new PagesTable();
+		$table->prepare_items();
+		$method = new \ReflectionMethod( PagesTable::class, 'column_status' );
+		$method->setAccessible( true );
+		return trim( wp_strip_all_tags( (string) $method->invoke( $table, $table->items[0] ) ) );
+	}
+
 	public function test_changed_since_scan_label_only_when_modified_after_scan(): void {
 		$_GET = array();
 
@@ -242,9 +254,8 @@ class PagesTableTest extends WP_UnitTestCase {
 				'modified'    => '2024-01-01 00:00:00',
 			)
 		);
-		$html = $this->html();
-		$this->assertStringContainsString( 'Scanned', $html );
-		$this->assertStringNotContainsString( 'Changed since scan', $html );
+		$this->assertSame( PageStatus::labels()['ok'], $this->status_cell() );
+		$this->assertStringNotContainsString( 'Changed since scan', $this->html() );
 
 		$this->clear();
 		$this->row(
