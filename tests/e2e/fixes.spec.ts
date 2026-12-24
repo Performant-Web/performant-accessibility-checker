@@ -33,4 +33,27 @@ test.describe( 'F6 the Fixes tab', () => {
 		expect( html ).toContain( 'alt=""' );
 		expect( html ).not.toContain( 'Red kettle' );
 	} );
+
+	test( 'a 403 from the fix route shows the session-ended sentence', async ( { admin, page } ) => {
+		await page.route( '**/*fixes*', ( route ) => {
+			if ( route.request().method() !== 'POST' ) {
+				return route.continue();
+			}
+			return route.fulfill( {
+				status: 403,
+				contentType: 'application/json',
+				body: JSON.stringify( {
+					code: 'rest_forbidden',
+					message: 'Sorry, you are not allowed to do that.',
+					data: { status: 403 },
+				} ),
+			} );
+		} );
+		await admin.visitAdminPage( 'tools.php', TAB + '&preview=1' );
+		await page.getByRole( 'button', { name: 'Switch on' } ).click();
+		await expect( page.locator( '[data-perfa11y="fix-error"]' ) ).toHaveText(
+			'Your session has ended. Reload this page to continue.'
+		);
+		await expect( page.getByRole( 'button', { name: 'Switch on' } ) ).toBeEnabled();
+	} );
 } );
