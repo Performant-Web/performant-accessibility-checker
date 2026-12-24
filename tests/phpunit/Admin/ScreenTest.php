@@ -15,9 +15,26 @@ use WP_UnitTestCase;
  */
 class ScreenTest extends WP_UnitTestCase {
 
+	/**
+	 * Screen::$hook as it was before this test changed it; null when the test has not changed it.
+	 *
+	 * @var string|null
+	 */
+	private ?string $saved_hook = null;
+
 	public function set_up(): void {
 		parent::set_up();
 		$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+	}
+
+	public function tear_down(): void {
+		if ( null !== $this->saved_hook ) {
+			$property = new \ReflectionProperty( Screen::class, 'hook' );
+			$property->setAccessible( true );
+			$property->setValue( null, $this->saved_hook );
+			$this->saved_hook = null;
+		}
+		parent::tear_down();
 	}
 
 	public function test_admin_css_is_3_kb_or_less_gzipped(): void {
@@ -37,6 +54,7 @@ class ScreenTest extends WP_UnitTestCase {
 	public function test_admin_scripts_are_enqueued_on_our_screen(): void {
 		$property = new \ReflectionProperty( Screen::class, 'hook' );
 		$property->setAccessible( true );
+		$this->saved_hook = (string) $property->getValue( null );
 		$property->setValue( null, 'tools_page_' . Screen::SLUG );
 		Screen::enqueue( 'tools_page_' . Screen::SLUG );
 		foreach ( array( 'perfa11y-admin', 'perfa11y-admin-scan', 'perfa11y-admin-tabs' ) as $handle ) {

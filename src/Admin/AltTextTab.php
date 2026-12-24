@@ -21,7 +21,7 @@ if ( ! class_exists( 'WP_List_Table' ) ) {
 // phpcs:disable WordPress.Security.NonceVerification -- Reads which view and page to show; nothing here changes data.
 
 /**
- * Images that lack alt text, or are marked decorative. Save, Undo and Decorative are done by assets/admin.js through the /alt routes.
+ * Images that lack alt text, or are marked decorative. Save, Undo and Decorative are done by assets/admin-tabs.js through the /alt routes.
  */
 final class AltTextTab extends WP_List_Table {
 
