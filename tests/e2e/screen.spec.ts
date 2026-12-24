@@ -56,6 +56,16 @@ test.describe( 'Accessibility Checker screen', () => {
 		}
 	} );
 
+	test( 'Copy diagnostics shows the block and copies it', async ( { admin, page, context } ) => {
+		await context.grantPermissions( [ 'clipboard-read', 'clipboard-write' ] );
+		await admin.visitAdminPage( 'tools.php', 'page=performant-accessibility-checker&diagnostics=1' );
+		const box = page.locator( '#perfa11y-diagnostics' );
+		await expect( box ).toBeVisible();
+		expect( await box.inputValue() ).not.toBe( '' );
+		await page.locator( '[data-perfa11y="copy-diagnostics"]' ).click();
+		await expect( page.locator( '[data-perfa11y="foot-live"]' ) ).toHaveText( 'Copied.' );
+	} );
+
 	test( 'the stylesheet is not loaded on the Dashboard', async ( { admin, page } ) => {
 		await admin.visitAdminPage( 'index.php' );
 		await expect( page.locator( 'link[href*="performant-accessibility-checker/assets/admin.css"]' ) ).toHaveCount( 0 );
