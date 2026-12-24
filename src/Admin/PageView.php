@@ -87,7 +87,7 @@ final class PageView {
 		if ( '' === $title && 'post' === $page['object_type'] && (int) $page['object_id'] > 0 ) {
 			$title = get_the_title( (int) $page['object_id'] );
 		}
-		$labels  = PagesTable::status_labels();
+		$labels  = PageStatus::labels();
 		$scanned = '—';
 		if ( ! empty( $page['scanned'] ) ) {
 			$scanned = (string) wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) strtotime( $page['scanned'] . ' UTC' ) );
@@ -110,11 +110,11 @@ final class PageView {
 			echo '<p class="perfa11y-empty">' . esc_html__( 'Not scanned', 'performant-accessibility-checker' ) . '</p>';
 			return;
 		}
-		$detail = PagesTable::reason( $page );
+		$detail = PageStatus::reason( $page );
 		if ( '' !== $detail ) {
 			echo '<p class="perfa11y-reason">' . esc_html( $detail ) . '</p>';
 		}
-		$fix = PagesTable::fix( $status );
+		$fix = PageStatus::fix( $status );
 		if ( '' !== $fix ) {
 			echo '<p class="perfa11y-fix"><strong>' . esc_html__( 'How to fix:', 'performant-accessibility-checker' ) . '</strong> ' . esc_html( $fix ) . '</p>';
 		}
