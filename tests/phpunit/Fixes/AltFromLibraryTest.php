@@ -161,8 +161,8 @@ class AltFromLibraryTest extends WP_UnitTestCase {
 		$this->assertSame( 0, $this->our_queries( 3 ) );
 	}
 
-	public function test_one_image_costs_at_most_one(): void {
-		$this->assertLessThanOrEqual( 1, $this->our_queries( 1 ) );
+	public function test_one_image_costs_nothing_of_ours(): void {
+		$this->assertSame( 0, $this->our_queries( 1 ) );
 	}
 
 	private function post_with( string $content, string $modified = '', array $extra = array() ): int {
