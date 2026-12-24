@@ -106,8 +106,12 @@ test.describe( 'F2 the runner', () => {
 		await page.goto( addresses[ 'lab-500' ] );
 		expect( ( await messages( page ) )[ 0 ] ).toMatchObject( { outcome: 'http', status: 500 } );
 
+		// Nothing is printed after load, so one turn of the page's own event loop is enough to see that
+		// no message is coming; the missing scripts show why.
 		await page.goto( addresses[ 'lab-nofooter' ] );
-		await page.waitForTimeout( 3000 );
+		await page.evaluate( () => new Promise( ( r ) => setTimeout( r, 0 ) ) );
+		expect( await page.locator( 'script[src*="runner.js"]' ).count() ).toBe( 0 );
+		expect( await page.locator( 'script[src*="axe.min.js"]' ).count() ).toBe( 0 );
 		expect( await messages( page, false ) ).toEqual( [] );
 	} );
 
