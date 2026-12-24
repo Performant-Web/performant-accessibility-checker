@@ -3,13 +3,24 @@ import { wpCli } from './utils/debug-log';
 import { accessibilityLab, labPages } from './utils/lab';
 
 // SPEC §11, §15.2: the conflict run, nightly matrix only. It needs LiteSpeed Cache and Elementor
-// installed in the site under test (the nightly matrix installs them); without them each case skips and
-// says so, never passing for nothing.
+// installed in the site under test. Without them each case skips and says so, unless
+// PERFA11Y_CONFLICTS_REQUIRED=1 (set it in the run that is meant to install them): then a missing plugin
+// fails the run, so a conflict run can never pass for nothing.
 const SCREEN = 'page=performant-accessibility-checker';
 const CLEAR = 'eval \'global $wpdb; $wpdb->query( "DELETE FROM {$wpdb->prefix}perfa11y_pages" ); $wpdb->query( "DELETE FROM {$wpdb->prefix}perfa11y_findings" ); delete_option( "perfa11y_state" );\'';
 
 function installed( slug: string ): boolean {
 	return wpCli( `plugin is-installed ${ slug } && echo yes` ).trim() === 'yes';
+}
+
+function requirePlugin( slug: string ): void {
+	if ( installed( slug ) ) {
+		return;
+	}
+	if ( process.env.PERFA11Y_CONFLICTS_REQUIRED === '1' ) {
+		throw new Error( `${ slug } is required for the conflict run but is not installed in this site` );
+	}
+	test.skip( true, `${ slug } is not installed in this site` );
 }
 
 function statusOf( slug: string ): string {
@@ -39,7 +50,7 @@ test.describe( 'conflict set (SPEC §11)', () => {
 
 	test.describe( 'LiteSpeed Cache with page caching on', () => {
 		test.beforeAll( () => {
-			test.skip( ! installed( 'litespeed-cache' ), 'litespeed-cache is not installed in this site' );
+			requirePlugin( 'litespeed-cache' );
 			wpCli( 'plugin activate litespeed-cache' );
 			wpCli( 'litespeed-option set cache true' );
 		} );
@@ -85,7 +96,7 @@ test.describe( 'conflict set (SPEC §11)', () => {
 
 	test.describe( 'Elementor', () => {
 		test.beforeAll( () => {
-			test.skip( ! installed( 'elementor' ), 'elementor is not installed in this site' );
+			requirePlugin( 'elementor' );
 			wpCli( 'plugin activate elementor' );
 		} );
 
