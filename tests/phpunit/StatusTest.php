@@ -239,7 +239,16 @@ class StatusTest extends WP_UnitTestCase {
 		$line = Status::line();
 		$this->assertSame( 'green', $line['colour'] );
 		$date = wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), 1010 );
-		$this->assertSame( "Last scan {$date}: 4 pages scanned, 7 issues on 2 pages, 1 to check by hand, 4 pages could not be scanned.", $line['text'] );
+		$this->assertSame( "Last scan {$date}, at 1,280 pixels wide: 4 pages scanned, 7 issues on 2 pages, 1 to check by hand, 4 pages could not be scanned.", $line['text'] );
+	}
+
+	public function test_green_line_names_the_width(): void {
+		State::save( array( 'last' => $this->last( 1000 ) + array( 'width' => 390 ) ) );
+		$this->assertStringContainsString( ', at 390 pixels wide: ', Status::line()['text'] );
+		State::save( array( 'last' => $this->last( 1000 ) + array( 'width' => 1280 ) ) );
+		$this->assertStringContainsString( ', at 1,280 pixels wide: ', Status::line()['text'] );
+		State::save( array( 'last' => $this->last( 1000 ) ) );
+		$this->assertStringContainsString( ', at 1,280 pixels wide: ', Status::line()['text'] );
 	}
 
 	public function test_green_line_without_unscanned_pages_and_singulars(): void {

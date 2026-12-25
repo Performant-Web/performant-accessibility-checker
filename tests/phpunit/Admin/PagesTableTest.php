@@ -103,6 +103,22 @@ class PagesTableTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_width_filter(): void {
+		foreach ( array( 390, 390, 1280, 1280, 1280 ) as $i => $width ) {
+			$this->row(
+				"http://e.test/w{$i}/",
+				array(
+					'scan_status' => 'ok',
+					'scan_width'  => $width,
+				)
+			);
+		}
+		$this->row( 'http://e.test/n/', array( 'scan_status' => 'new' ) );
+		$this->assertCount( 2, $this->urls( array( 'width' => '390' ) ) );
+		$this->assertCount( 3, $this->urls( array( 'width' => '1280' ) ) );
+		$this->assertCount( 6, $this->urls( array( 'width' => '500' ) ) );
+	}
+
 	public function test_status_filter(): void {
 		$this->row( 'http://e.test/a/', array( 'scan_status' => 'timeout' ) );
 		$this->row( 'http://e.test/b/', array( 'scan_status' => 'ok' ) );

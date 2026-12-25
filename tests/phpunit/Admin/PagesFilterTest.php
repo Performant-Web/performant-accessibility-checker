@@ -72,10 +72,10 @@ class PagesFilterTest extends WP_UnitTestCase {
 		return (string) ob_get_clean();
 	}
 
-	public function test_prints_three_selects_with_their_ids(): void {
+	public function test_prints_four_selects_with_their_ids(): void {
 		$html = $this->html();
-		$this->assertSame( 3, substr_count( $html, '<select ' ) );
-		foreach ( array( 'status', 'rule', 'post_type' ) as $name ) {
+		$this->assertSame( 4, substr_count( $html, '<select ' ) );
+		foreach ( array( 'status', 'rule', 'post_type', 'width' ) as $name ) {
 			$this->assertStringContainsString( 'id="perfa11y-f-' . $name . '"', $html );
 		}
 	}

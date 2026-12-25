@@ -43,6 +43,7 @@ final class Rows {
 				'issues'      => (string) (int) $row['issues'],
 				'reviews'     => (string) (int) $row['reviews'],
 				'scanned'     => (string) ( $row['scanned'] ?? '' ),
+				'width'       => 'new' === $row['scan_status'] ? '' : (string) (int) $row['scan_width'],
 			);
 		}
 		return $rows;

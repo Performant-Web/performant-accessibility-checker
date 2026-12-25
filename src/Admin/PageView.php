@@ -97,6 +97,10 @@ final class PageView {
 		echo '<p class="perfa11y-page-status">' . esc_html( $labels[ $page['scan_status'] ] ?? $page['scan_status'] ) . ' · '
 			/* translators: %s: the date and time of the last scan. */
 			. esc_html( sprintf( __( 'Scanned: %s', 'performant-accessibility-checker' ), $scanned ) ) . '</p>';
+		if ( 'new' !== $page['scan_status'] ) {
+			/* translators: %s: the frame width in pixels, such as 390. */
+			echo '<p class="perfa11y-page-width">' . esc_html( sprintf( __( 'Scanned at %s pixels wide.', 'performant-accessibility-checker' ), number_format_i18n( (int) ( $page['scan_width'] ?? 1280 ) ) ) ) . '</p>';
+		}
 	}
 
 	/**
