@@ -146,6 +146,24 @@ class FixRoutesTest extends WP_UnitTestCase {
 		$this->assertFalse( $data['on'] );
 	}
 
+	public function test_label_previews_and_switch(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$this->assertSame( 403, $this->preview( 'search-label' )->get_status() );
+		wp_set_current_user( $this->admin );
+		foreach ( array( 'search-label', 'comment-labels', 'read-more-title' ) as $slug ) {
+			$this->assertSame( 200, $this->preview( $slug )->get_status() );
+			$request = new WP_REST_Request( 'POST', '/performant-a11y/v1/fixes' );
+			$request->set_body_params(
+				array(
+					'fix' => $slug,
+					'on'  => true,
+				)
+			);
+			$this->assertSame( 200, rest_do_request( $request )->get_status() );
+		}
+		delete_option( 'perfa11y_fixes' );
+	}
+
 	public function test_content_preview_cleaned(): void {
 		update_site_option( Lifecycle::CLEANED_OPTION, 1 );
 		$this->assertSame( 409, $this->preview( 'no-target' )->get_status() );

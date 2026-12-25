@@ -77,4 +77,69 @@ class PreviewTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( 0, Preview::content( 'no-target' )['posts'] );
 	}
+
+	public function tear_down() {
+		delete_option( 'perfa11y_fixes' );
+		parent::tear_down();
+	}
+
+	public function test_search_label_preview(): void {
+		add_theme_support( 'html5', array( 'search-form' ) );
+		global $wpdb;
+		$before = $wpdb->num_queries;
+		$found  = Preview::for( 'search-label' );
+		$this->assertLessThanOrEqual( 6, $wpdb->num_queries - $before );
+		$this->assertSame( 0, $found['posts'] );
+		$this->assertSame( 1, $found['changes'] );
+		$this->assertStringNotContainsString( 'aria-label', $found['examples'][0]['before'] );
+		$this->assertStringContainsString( 'aria-label="Search"', $found['examples'][0]['after'] );
+	}
+
+	public function test_comment_labels_preview_empty_and_as_visitor(): void {
+		$this->assertSame( 0, Preview::for( 'comment-labels' )['posts'] );
+		self::factory()->post->create( array( 'comment_status' => 'closed' ) );
+		$this->assertSame( 0, Preview::for( 'comment-labels' )['posts'] );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		self::factory()->post->create(
+			array(
+				'comment_status' => 'open',
+				'post_title'     => 'Open',
+			)
+		);
+		global $wpdb;
+		$before = $wpdb->num_queries;
+		$found  = Preview::for( 'comment-labels' );
+		$this->assertLessThanOrEqual( 6, $wpdb->num_queries - $before );
+		$this->assertSame( 1, $found['posts'] );
+		$this->assertGreaterThan( 0, get_current_user_id() );
+		$this->assertStringContainsString( 'id="author"', $found['examples'][0]['before'] ?? 'id="author"' );
+	}
+
+	public function test_read_more_preview(): void {
+		$this->assertSame( 0, Preview::for( 'read-more-title' )['posts'] );
+		self::factory()->post->create( array( 'post_content' => 'no tag' ) );
+		$this->assertSame( 0, Preview::for( 'read-more-title' )['posts'] );
+
+		$plain = static function () {
+			return '<a href="/x" class="more-link">Read</a>';
+		};
+		add_filter( 'the_content_more_link', $plain );
+		$id = self::factory()->post->create(
+			array(
+				'post_title'   => 'Teaser',
+				'post_content' => 'Intro<!--more-->Rest',
+			)
+		);
+		global $wpdb;
+		$before = $wpdb->num_queries;
+		$found  = Preview::for( 'read-more-title' );
+		remove_filter( 'the_content_more_link', $plain );
+		$this->assertLessThanOrEqual( 6, $wpdb->num_queries - $before );
+		$this->assertSame( 1, $found['posts'] );
+		$this->assertSame( 1, $found['changes'] );
+		$this->assertSame( $id, $found['examples'][0]['post_id'] );
+		$this->assertStringContainsString( 'aria-label="Continue reading Teaser"', $found['examples'][0]['after'] );
+		$this->assertStringNotContainsString( 'aria-label', $found['examples'][0]['before'] );
+	}
 }

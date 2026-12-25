@@ -64,7 +64,7 @@ final class FixRoutes {
 		if ( ! isset( Registry::FIXES[ $slug ] ) ) {
 			return Rest::error( 'perfa11y_unknown_fix', 404, __( 'This fix does not exist.', 'performant-accessibility-checker' ) );
 		}
-		$answer = 'alt-from-library' === $slug ? AltFromLibrary::preview() : Preview::content( $slug );
+		$answer = 'alt-from-library' === $slug ? AltFromLibrary::preview() : Preview::for( $slug );
 		return new WP_REST_Response( $answer + array( 'on' => Registry::is_on( $slug ) ) );
 	}
 
