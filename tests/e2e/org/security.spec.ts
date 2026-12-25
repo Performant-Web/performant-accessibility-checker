@@ -20,7 +20,7 @@ const REST: string[] = [
 	'/performant-a11y/v1/alt',
 	'/performant-a11y/v1/alt/(?P<id>\\d+)',
 	'/performant-a11y/v1/alt/decorative',
-	'/performant-a11y/v1/fixes/alt-from-library/preview',
+	'/performant-a11y/v1/fixes/(?P<slug>[a-z-]+)/preview',
 	'/performant-a11y/v1/fixes',
 	'/performant-a11y/v1/editor/(?P<id>\\d+)',
 	'/performant-a11y/v1/findings/ignore',
@@ -28,6 +28,12 @@ const REST: string[] = [
 	'/performant-a11y/v1/settings',
 	'/performant-a11y/v1/status',
 ];
+// Routes with a pattern are probed through one concrete path where one exists.
+const CONCRETE: Record< string, string > = {
+	'/performant-a11y/v1/fixes/(?P<slug>[a-z-]+)/preview': '/performant-a11y/v1/fixes/no-target/preview',
+};
+const probed = (): string[] =>
+	REST.map( ( route ) => CONCRETE[ route ] ?? route ).filter( ( route ) => route !== '/performant-a11y/v1' && ! route.includes( '(?P<' ) );
 const AJAX: string[] = [];
 const ADMIN_POST: string[] = [];
 
@@ -52,7 +58,7 @@ test.describe( 'Org pain suite: our entry points', () => {
 
 	test( 'refuse a request with no login, and a login with no nonce', async ( { page, playwright, baseURL } ) => {
 		const rest = ( route: string ) => `/?rest_route=${ encodeURIComponent( route ) }`;
-		const calls = REST.filter( ( route ) => route !== '/performant-a11y/v1' && ! route.includes( '(?P<' ) ).map( ( route ) => ( {
+		const calls = probed().map( ( route ) => ( {
 			route,
 			method: route.endsWith( '/status' ) || route.endsWith( '/preview' ) ? 'GET' : 'POST',
 		} ) );
@@ -85,7 +91,7 @@ test.describe( 'Org pain suite: our entry points', () => {
 			await page.goto( '/wp-admin/profile.php' );
 			const nonce = await page.evaluate( async () => ( await fetch( '/wp-admin/admin-ajax.php?action=rest-nonce' ) ).text() );
 			expect( nonce, 'the subscriber has a REST nonce' ).toMatch( /^[a-f0-9]{10}$/ );
-			const calls = REST.filter( ( route ) => route !== '/performant-a11y/v1' && ! route.includes( '(?P<' ) );
+			const calls = probed();
 			for ( const route of calls ) {
 				const method = route.endsWith( '/status' ) || route.endsWith( '/preview' ) ? 'GET' : 'POST';
 				const data = { scope: 'all', id: 1, alt: 'x', ids: [ 1 ], on: true, rule: 'x', keep_data: true, fix: 'alt-from-library' };
