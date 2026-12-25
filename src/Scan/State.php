@@ -24,6 +24,11 @@ final class State {
 	public const OUTCOMES = array( 'ok', 'timeout', 'http', 'redirect', 'failed' );
 
 	/**
+	 * The frame widths a scan can use (SPEC F11); the first is the default.
+	 */
+	public const WIDTHS = array( 1280, 390 );
+
+	/**
 	 * The stored state; keys Lifecycle keeps (`table_error`) are included.
 	 *
 	 * @return array<string,mixed>
@@ -31,6 +36,25 @@ final class State {
 	public static function get(): array {
 		$state = json_decode( (string) get_option( self::OPTION, '' ), true );
 		return is_array( $state ) ? $state : array();
+	}
+
+	/**
+	 * The width of a state, or of its `last`; a state written before v0.2 has none and reads as 1280.
+	 *
+	 * @param array<string,mixed> $state The state, or its `last`.
+	 */
+	public static function width( array $state ): int {
+		$width = (int) ( $state['width'] ?? 0 );
+		return in_array( $width, self::WIDTHS, true ) ? $width : self::WIDTHS[0];
+	}
+
+	/**
+	 * Whether a value is one of the widths a scan can use.
+	 *
+	 * @param mixed $width The value.
+	 */
+	public static function valid_width( $width ): bool {
+		return in_array( $width, self::WIDTHS, true );
 	}
 
 	/**
@@ -66,14 +90,16 @@ final class State {
 	 * Start a scan held by the current user.
 	 *
 	 * @param string $scope `all` or `changed`.
+	 * @param int    $width The frame width, one of WIDTHS.
 	 * @return array<string,mixed>
 	 */
-	public static function start( string $scope ): array {
+	public static function start( string $scope, int $width = 1280 ): array {
 		$old   = self::get();
 		$now   = time();
 		$state = array(
 			'id'             => (int) ( $old['id'] ?? 0 ) + 1,
 			'scope'          => $scope,
+			'width'          => $width,
 			'phase'          => 'inventory',
 			'holder'         => get_current_user_id(),
 			'heartbeat'      => $now,
@@ -113,6 +139,7 @@ final class State {
 			'started'  => (int) $state['started'],
 			'finished' => $state['finished'],
 			'phase'    => $phase,
+			'width'    => self::width( $state ),
 		);
 		self::save( $state );
 		return $state;

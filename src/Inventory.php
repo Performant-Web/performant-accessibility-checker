@@ -26,10 +26,11 @@ final class Inventory {
 	 * @param int           $scan_id The scan's id (stored as `seen`).
 	 * @param string        $scope   `all` or `changed`.
 	 * @param int           $done    Posts the inventory has read so far.
+	 * @param int           $width   The scan's frame width: `changed` queues rows scanned at another.
 	 * @param callable|null $now     Returns the time in seconds as a float; a test can replace it.
 	 * @return array{done:int,finished:bool,public_total:?int,queued:?int}
 	 */
-	public static function batch( int $scan_id, string $scope, int $done, ?callable $now = null ): array {
+	public static function batch( int $scan_id, string $scope, int $done, int $width = 1280, ?callable $now = null ): array {
 		$now   = $now ?? static fn(): float => microtime( true );
 		$start = (float) $now();
 		$rows  = array();
@@ -69,7 +70,7 @@ final class Inventory {
 			'done'         => $done,
 			'finished'     => $finished,
 			'public_total' => $total,
-			'queued'       => $finished ? self::finish( $scan_id, $scope ) : null,
+			'queued'       => $finished ? self::finish( $scan_id, $scope, $width ) : null,
 		);
 	}
 
@@ -231,9 +232,10 @@ final class Inventory {
 	 *
 	 * @param int    $scan_id The scan's id.
 	 * @param string $scope   `all` or `changed`.
+	 * @param int    $width   The scan's frame width.
 	 * @return int How many rows are queued.
 	 */
-	private static function finish( int $scan_id, string $scope ): int {
+	private static function finish( int $scan_id, string $scope, int $width ): int {
 		global $wpdb;
 		$pages = Lifecycle::table( 'pages' );
 		$finds = Lifecycle::table( 'findings' );
@@ -243,7 +245,7 @@ final class Inventory {
 		);
 
 		$queue = 'changed' === $scope
-			? "( scan_status <> 'ok' OR scanned IS NULL OR modified > scanned )"
+			? $wpdb->prepare( "( scan_status <> 'ok' OR scanned IS NULL OR modified > scanned OR scan_width <> %d )", $width )
 			: '1';
 		$wpdb->query( "UPDATE {$pages} SET queued = IF( {$queue}, 1, 0 )" );
 

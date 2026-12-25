@@ -593,8 +593,9 @@ There are no transients and no scheduled events.
 
 | Method and path | Does | Refuses with |
 | --- | --- | --- |
-| `POST /scan` (`scope`, and now `width`: 1280 or 390, 1280 if absent) | as v0.1, and the scan's frame width is `width` | 400 for another width |
-| `POST /scan/page` (`id`, and now `width`) | as v0.1, with that frame width | 400 for another width |
+| `POST /scan` (`scope`, and now `width`: 1280 or 390, 1280 if absent) | as v0.1, and the scan's frame width is `width`; the page each step hands out carries it as `width` | 400 `perfa11y_bad_width` for another width, checked before the 409, and nothing starts |
+| `POST /scan/page` (`id`, and now `width`) | as v0.1, with that frame width; the answer carries it as `width` | 400 `perfa11y_bad_width` for another width |
+| `POST /scan/result` (as v0.1, and now `width`: 1280 or 390, 1280 if absent) | as v0.1, and the row's `scan_width` is the scan's width when the row was queued by a scan in phase `scanning`, else this `width` (a single-page scan) | 400 `perfa11y_bad_result` for another width, nothing stored |
 | `GET /fixes/<slug>/preview` for `no-target`, `no-redundant-title`, `no-positive-tabindex`, `search-label`, `comment-labels`, `read-more-title` | the preview of that fix (F8): `posts` read, `changes` counted, the first 50 `examples` | 404 `perfa11y_unknown_fix` |
 | `GET /editor/<post id>` | the post's page row, its findings that are not ignored (rule, impact, elements) and the post's images without alt text (up to 50) | 403 `perfa11y_cannot_edit` (no `edit_post` for it); 404 `perfa11y_no_post` |
 

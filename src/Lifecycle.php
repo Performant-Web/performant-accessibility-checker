@@ -19,7 +19,7 @@ final class Lifecycle {
 	/**
 	 * The schema version this code writes.
 	 */
-	public const DB_VERSION = 1;
+	public const DB_VERSION = 2;
 
 	/**
 	 * Tables, by short name.
@@ -143,6 +143,7 @@ final class Lifecycle {
   scan_status VARCHAR(8) NOT NULL DEFAULT 'new',
   scan_detail VARCHAR(255) NULL DEFAULT NULL,
   scanned DATETIME NULL DEFAULT NULL,
+  scan_width SMALLINT UNSIGNED NOT NULL DEFAULT 1280,
   issues SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   reviews SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   elements INT UNSIGNED NOT NULL DEFAULT 0,

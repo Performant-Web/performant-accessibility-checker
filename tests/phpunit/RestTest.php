@@ -347,6 +347,39 @@ class RestTest extends WP_UnitTestCase {
 		$this->assertSame( 200, $this->call( 'GET', '/status' )->get_status() );
 	}
 
+	private function wide( array $params, int $width ): array {
+		$params['width'] = $width;
+		return $params;
+	}
+
+	public function test_a_bad_width_is_a_400_and_nothing_starts(): void {
+		$this->make_posts( 1 );
+		$before   = get_option( State::OPTION );
+		$response = $this->call( 'POST', '/scan', $this->wide( array( 'scope' => 'all' ), 500 ) );
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'perfa11y_bad_width', $response->get_data()['code'] );
+		$this->assertSame( $before, get_option( State::OPTION ) );
+		$response = $this->call( 'POST', '/scan/page', $this->wide( array( 'id' => 1 ), 500 ) );
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'perfa11y_bad_width', $response->get_data()['code'] );
+	}
+
+	public function test_the_width_goes_with_the_scan_and_its_pages(): void {
+		$this->make_posts( 1 );
+		$this->call( 'POST', '/scan', array( 'scope' => 'all' ) );
+		$this->assertSame( 1280, State::get()['width'] );
+		$this->call( 'POST', '/scan/cancel' );
+		$this->call( 'POST', '/scan', $this->wide( array( 'scope' => 'all' ), 390 ) );
+		$this->assertSame( 390, State::get()['width'] );
+		$page = $this->step_until_page()['page'];
+		$this->assertSame( 390, $page['width'] );
+		$this->assertSame( 200, $this->result( $page, array( 'outcome' => 'timeout' ) )->get_status() );
+		$this->assertSame( 390, $this->step_until_page()['page']['width'] );
+		$this->call( 'POST', '/scan/cancel' );
+		$this->assertSame( 390, $this->call( 'POST', '/scan/page', $this->wide( array( 'id' => $page['id'] ), 390 ) )->get_data()['width'] );
+		$this->assertSame( 1280, $this->call( 'POST', '/scan/page', array( 'id' => $page['id'] ) )->get_data()['width'] );
+	}
+
 	public function test_query_budgets(): void {
 		$this->make_posts( 500 );
 		$this->call( 'POST', '/scan', array( 'scope' => 'all' ) );

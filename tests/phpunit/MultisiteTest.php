@@ -137,4 +137,28 @@ class MultisiteTest extends WP_UnitTestCase {
 		$this->assertSame( 0, $this->tables_exist( get_main_site_id() ) );
 		$this->assertFalse( get_site_option( Lifecycle::CLEANED_OPTION ) );
 	}
+
+	public function test_a_site_from_before_v02_gets_scan_width_on_its_first_ensure_tables_only() {
+		global $wpdb;
+		$id = self::factory()->blog->create();
+		switch_to_blog( $id );
+		$table = Lifecycle::table( 'pages' );
+		$wpdb->query( "ALTER TABLE `{$table}` DROP COLUMN scan_width" );
+		update_option( 'perfa11y_db_version', 1 );
+
+		// A front-end request: WordPress's hooks run, the migration does not.
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's own hooks.
+		do_action( 'init' );
+		do_action( 'wp_loaded' );
+		do_action( 'template_redirect' );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+		$this->assertNotContains( 'scan_width', $wpdb->get_col( "SHOW COLUMNS FROM `{$table}`" ) );
+		$this->assertSame( 1, (int) get_option( 'perfa11y_db_version' ) );
+
+		$this->assertTrue( Lifecycle::ensure_tables() );
+		$this->assertContains( 'scan_width', $wpdb->get_col( "SHOW COLUMNS FROM `{$table}`" ) );
+		$this->assertSame( Lifecycle::DB_VERSION, (int) get_option( 'perfa11y_db_version' ) );
+		restore_current_blog();
+		wp_delete_site( $id );
+	}
 }

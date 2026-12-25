@@ -56,4 +56,26 @@ class StateTest extends WP_UnitTestCase {
 		$this->assertSame( 'cancelled', State::get()['last']['phase'] );
 		$this->assertFalse( State::running( $state ) );
 	}
+
+	public function test_start_and_end_keep_the_width(): void {
+		$state = State::start( 'all', 390 );
+		$this->assertSame( 390, $state['width'] );
+		State::end( $state, 'finished' );
+		$this->assertSame( 390, State::get()['last']['width'] );
+		$this->assertSame( 1280, State::start( 'changed' )['width'] );
+	}
+
+	public function test_a_state_without_a_width_reads_as_1280(): void {
+		State::save(
+			array(
+				'id'      => 1,
+				'phase'   => 'scanning',
+				'started' => 1,
+				'last'    => array( 'finished' => 2 ),
+			)
+		);
+		$this->assertSame( 1280, State::width( State::get() ) );
+		$this->assertSame( 1280, State::width( State::get()['last'] ) );
+		$this->assertSame( 1280, State::width( State::end( State::get(), 'cancelled' )['last'] ) );
+	}
 }

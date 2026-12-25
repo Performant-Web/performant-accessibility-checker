@@ -10,6 +10,7 @@ namespace Performant\AccessibilityChecker\Tests\Scan;
 use Performant\AccessibilityChecker\Lifecycle;
 use Performant\AccessibilityChecker\Pages;
 use Performant\AccessibilityChecker\Scan\Results;
+use Performant\AccessibilityChecker\Scan\State;
 use Performant\AccessibilityChecker\Scan\Token;
 use WP_Error;
 use WP_UnitTestCase;
@@ -274,5 +275,38 @@ class ResultsTest extends WP_UnitTestCase {
 		$this->send( $id, $this->ok( $list ) );
 		$this->assertLessThanOrEqual( 10, $wpdb->num_queries - $before );
 		$this->assertSame( 20, $this->count_findings( $id ) );
+	}
+
+	private function width_of( int $id ): int {
+		global $wpdb;
+		return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT scan_width FROM ' . Lifecycle::table( 'pages' ) . ' WHERE id = %d', $id ) );
+	}
+
+	public function test_a_row_queued_by_a_390_scan_stores_390(): void {
+		$state          = State::start( 'all', 390 );
+		$state['phase'] = 'scanning';
+		State::save( $state );
+		$id = $this->page();
+		$this->assertIsArray( $this->send( $id, $this->ok( array() ) ) );
+		$this->assertSame( 390, $this->width_of( $id ) );
+		delete_option( State::OPTION );
+	}
+
+	public function test_a_single_page_result_stores_its_width_only(): void {
+		$other = $this->page( 0 );
+		$id    = $this->page( 0 );
+		$this->assertIsArray( $this->send( $id, $this->ok( array() ) + array( 'width' => 390 ) ) );
+		$this->assertSame( 390, $this->width_of( $id ) );
+		$this->assertSame( 1280, $this->width_of( $other ) );
+		$this->assertIsArray( $this->send( $id, $this->ok( array() ) ) );
+		$this->assertSame( 1280, $this->width_of( $id ) );
+	}
+
+	public function test_a_bad_width_is_refused_and_stores_nothing(): void {
+		$id = $this->page( 0 );
+		$this->assert_error( $this->send( $id, $this->ok( array( $this->finding() ) ) + array( 'width' => 500 ) ), 'perfa11y_bad_result', 400 );
+		$this->assertSame( 0, $this->count_findings( $id ) );
+		global $wpdb;
+		$this->assertNull( $wpdb->get_var( $wpdb->prepare( 'SELECT scanned FROM ' . Lifecycle::table( 'pages' ) . ' WHERE id = %d', $id ) ) );
 	}
 }
