@@ -22,6 +22,7 @@ const REST: string[] = [
 	'/performant-a11y/v1/alt/decorative',
 	'/performant-a11y/v1/fixes/alt-from-library/preview',
 	'/performant-a11y/v1/fixes',
+	'/performant-a11y/v1/editor/(?P<id>\\d+)',
 	'/performant-a11y/v1/findings/ignore',
 	'/performant-a11y/v1/rules/ignore',
 	'/performant-a11y/v1/settings',

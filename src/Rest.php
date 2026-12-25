@@ -8,6 +8,7 @@
 namespace Performant\AccessibilityChecker;
 
 use Performant\AccessibilityChecker\Rest\AltRoutes;
+use Performant\AccessibilityChecker\Rest\EditorRoutes;
 use Performant\AccessibilityChecker\Rest\FixRoutes;
 use Performant\AccessibilityChecker\Rest\ScanRoutes;
 use Performant\AccessibilityChecker\Scan\State;
@@ -63,6 +64,7 @@ final class Rest {
 		ScanRoutes::register();
 		AltRoutes::register();
 		FixRoutes::register();
+		EditorRoutes::register();
 		$on     = self::required_arg( 'boolean' );
 		$routes = array(
 			'/findings/ignore' => array(
