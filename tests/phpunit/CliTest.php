@@ -118,6 +118,23 @@ class CliTest extends WP_UnitTestCase {
 		$this->assertNull( Cli::check( array() ) );
 	}
 
+	public function test_status_prints_the_width(): void {
+		\Performant\AccessibilityChecker\Scan\State::save( array() );
+		$this->assertSame( 'none', Cli::status_lines()['Width'] );
+		\Performant\AccessibilityChecker\Scan\State::save(
+			array(
+				'last' => array(
+					'started'  => 1,
+					'finished' => 2,
+					'phase'    => 'finished',
+					'width'    => 390,
+				),
+			)
+		);
+		$this->assertSame( '390', Cli::status_lines()['Width'] );
+		$this->assertSame( 'Phase', array_key_first( Cli::status_lines() ) );
+	}
+
 	public function test_pages_rows_rank_and_filter(): void {
 		$this->page(
 			'old',
@@ -146,6 +163,9 @@ class CliTest extends WP_UnitTestCase {
 		$rows = Rows::pages_rows( array() );
 		$this->assertSame( array( 'home', 'page', 'post' ), array_column( $rows, 'type' ) );
 		$this->assertSame( 'slow', $rows[1]['scan_detail'] );
+		$this->assertSame( 'width', array_key_last( $rows[0] ) );
+		$this->assertSame( '', $rows[0]['width'] );
+		$this->assertSame( '1280', $rows[2]['width'] );
 		$ok = Rows::pages_rows( array( 'status' => 'ok' ) );
 		$this->assertCount( 1, $ok );
 		$this->assertStringContainsString( '/old/', $ok[0]['url'] );

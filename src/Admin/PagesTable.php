@@ -123,6 +123,10 @@ final class PagesTable extends WP_List_Table {
 		} elseif ( '' !== $type ) {
 			$parts[] = $wpdb->prepare( 'object_subtype = %s', $type );
 		}
+		$width = $this->arg( 'width' );
+		if ( in_array( $width, array( '1280', '390' ), true ) ) {
+			$parts[] = $wpdb->prepare( "scan_width = %d AND scan_status <> 'new'", (int) $width );
+		}
 		$search = $this->arg( 's' );
 		if ( '' !== $search ) {
 			$parts[] = $wpdb->prepare( 'url LIKE %s', '%' . $wpdb->esc_like( $search ) . '%' );
@@ -197,6 +201,7 @@ final class PagesTable extends WP_List_Table {
 				'status'    => $this->arg( 'status' ),
 				'rule'      => $this->arg( 'rule' ),
 				'post_type' => $this->arg( 'post_type' ),
+				'width'     => $this->arg( 'width' ),
 			)
 		);
 	}

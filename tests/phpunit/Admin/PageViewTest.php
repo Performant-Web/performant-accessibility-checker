@@ -106,6 +106,14 @@ class PageViewTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'perfa11y-finding', $html );
 	}
 
+	public function test_the_width_is_shown_for_a_scanned_row_only(): void {
+		global $wpdb;
+		$id = $this->page( 'ok' );
+		$wpdb->update( Lifecycle::table( 'pages' ), array( 'scan_width' => 390 ), array( 'id' => $id ) );
+		$this->assertStringContainsString( 'Scanned at 390 pixels wide.', $this->html( $id ) );
+		$this->assertStringNotContainsString( 'pixels wide', $this->html( $this->page( 'new' ) ) );
+	}
+
 	public function test_an_ok_row_without_findings_says_so(): void {
 		$this->assertStringContainsString( 'The automated checks found nothing on this page.', $this->html( $this->page() ) );
 	}

@@ -121,7 +121,7 @@ final class Status {
 	 *
 	 * `rows` and `by_status` (a count for every scan_status) come from the same query.
 	 *
-	 * @return array{scanned:int,issues:int,pages:int,reviews:int,unscanned:int,finished:int,phase:string,scope:string,rows:int,by_status:array<string,int>}
+	 * @return array{scanned:int,issues:int,pages:int,reviews:int,unscanned:int,finished:int,width:int,phase:string,scope:string,rows:int,by_status:array<string,int>}
 	 */
 	public static function numbers(): array {
 		global $wpdb;
@@ -146,6 +146,7 @@ final class Status {
 			'reviews'   => $sums['reviews'] ?? 0,
 			'unscanned' => $by['timeout'] + $by['http'] + $by['redirect'] + $by['failed'],
 			'finished'  => (int) ( $state['last']['finished'] ?? 0 ),
+			'width'     => State::width( $state['last'] ?? array() ),
 			'phase'     => (string) ( $state['phase'] ?? '' ),
 			'scope'     => (string) ( $state['scope'] ?? '' ),
 			'rows'      => $sums['n'] ?? 0,
@@ -162,8 +163,8 @@ final class Status {
 	 */
 	private static function last_scan( int $finished, array $sums ): array {
 		$n = static fn( int $count ): string => number_format_i18n( $count );
-		/* translators: 1: date, 2: pages scanned, 3: issues, 4: pages with issues, 5: reviews, 6: the "could not be scanned" part, empty or starting with a comma. */
-		$text = __( 'Last scan %1$s: %2$s, %3$s on %4$s, %5$s to check by hand%6$s.', 'performant-accessibility-checker' );
+		/* translators: 1: date, 2: the frame width in pixels, 3: pages scanned, 4: issues, 5: pages with issues, 6: reviews, 7: the "could not be scanned" part, empty or starting with a comma. */
+		$text = __( 'Last scan %1$s, at %2$s pixels wide: %3$s, %4$s on %5$s, %6$s to check by hand%7$s.', 'performant-accessibility-checker' );
 		/* translators: %s: a number of pages. */
 		$scanned = sprintf( _n( '%s page scanned', '%s pages scanned', $sums['scanned'], 'performant-accessibility-checker' ), $n( $sums['scanned'] ) );
 		/* translators: %s: a number of issues. */
@@ -176,7 +177,7 @@ final class Status {
 			$cut = ', ' . sprintf( _n( '%s page could not be scanned', '%s pages could not be scanned', $sums['unscanned'], 'performant-accessibility-checker' ), $n( $sums['unscanned'] ) );
 		}
 		$date = wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $finished );
-		return self::make( 'green', sprintf( $text, $date, $scanned, $issues, $pages, $n( $sums['reviews'] ), $cut ) );
+		return self::make( 'green', sprintf( $text, $date, $n( (int) ( $sums['width'] ?? 1280 ) ), $scanned, $issues, $pages, $n( $sums['reviews'] ), $cut ) );
 	}
 
 	/**

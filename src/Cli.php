@@ -21,7 +21,7 @@ final class Cli {
 	private const KINDS    = array( 'issue', 'review' );
 	private const FORMATS  = array( 'table', 'json', 'csv' );
 
-	private const PAGE_FIELDS = array( 'url', 'type', 'scan_status', 'scan_detail', 'issues', 'reviews', 'scanned' );
+	private const PAGE_FIELDS = array( 'url', 'type', 'scan_status', 'scan_detail', 'issues', 'reviews', 'scanned', 'width' );
 	private const LIST_FIELDS = array( 'url', 'rule', 'kind', 'impact', 'wcag', 'elements', 'ignored', 'scanned' );
 
 	/**
@@ -212,6 +212,7 @@ final class Cli {
 		return array(
 			'Phase'                => '' !== $n['phase'] ? $n['phase'] : 'none',
 			'Last scan'            => $n['finished'] > 0 ? gmdate( 'Y-m-d H:i:s', $n['finished'] ) : 'never',
+			'Width'                => $n['finished'] > 0 ? (string) $n['width'] : 'none',
 			'Pages scanned'        => (string) $n['scanned'],
 			'Issues'               => (string) $n['issues'],
 			'Pages with issues'    => (string) $n['pages'],

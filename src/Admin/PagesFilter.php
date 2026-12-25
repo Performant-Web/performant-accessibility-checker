@@ -21,9 +21,9 @@ use Performant\AccessibilityChecker\Lifecycle;
 final class PagesFilter {
 
 	/**
-	 * Print the three dropdowns and the Filter button.
+	 * Print the four dropdowns and the Filter button.
 	 *
-	 * @param array<string,string> $current Current value of status, rule and post_type ('' when unset).
+	 * @param array<string,string> $current Current value of status, rule, post_type and width ('' when unset).
 	 */
 	public static function render( array $current ): void {
 		global $wpdb;
@@ -39,16 +39,25 @@ final class PagesFilter {
 		self::select( 'status', $current, __( 'All statuses', 'performant-accessibility-checker' ), $statuses );
 		self::select( 'rule', $current, __( 'All rules', 'performant-accessibility-checker' ), $rule_map );
 		self::select( 'post_type', $current, __( 'All types', 'performant-accessibility-checker' ), $kinds );
+		self::select(
+			'width',
+			$current,
+			__( 'All widths', 'performant-accessibility-checker' ),
+			array(
+				'1280' => __( 'Desktop (1,280 px)', 'performant-accessibility-checker' ),
+				'390'  => __( 'Phone (390 px)', 'performant-accessibility-checker' ),
+			)
+		);
 		submit_button( __( 'Filter', 'performant-accessibility-checker' ), '', 'filter_action', false );
 	}
 
 	/**
 	 * One filter dropdown.
 	 *
-	 * @param string               $name    Query argument.
-	 * @param array<string,string> $current Current values by query argument.
-	 * @param string               $all     Label of the empty choice.
-	 * @param array<string,string> $items   Value => label.
+	 * @param string                   $name    Query argument.
+	 * @param array<string,string>     $current Current values by query argument.
+	 * @param string                   $all     Label of the empty choice.
+	 * @param array<int|string,string> $items   Value => label.
 	 */
 	private static function select( string $name, array $current, string $all, array $items ): void {
 		$value = $current[ $name ] ?? '';
