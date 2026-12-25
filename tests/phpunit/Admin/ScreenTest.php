@@ -79,4 +79,37 @@ class ScreenTest extends WP_UnitTestCase {
 			$this->assertFalse( wp_script_is( $handle, 'enqueued' ), $handle );
 		}
 	}
+
+	private function screen_html(): string {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		ob_start();
+		Screen::render();
+		return (string) ob_get_clean();
+	}
+
+	public function test_width_fieldset_defaults_to_desktop_before_any_scan(): void {
+		delete_option( 'perfa11y_state' );
+		$html = $this->screen_html();
+		$this->assertStringContainsString( '<legend>Width</legend>', $html );
+		$this->assertMatchesRegularExpression( '/value="1280" checked=.checked.\s*>/', $html );
+		$this->assertDoesNotMatchRegularExpression( '/value="390"[^>]*checked/', $html );
+		$this->assertDoesNotMatchRegularExpression( '/name="perfa11y-width"[^>]*disabled/', $html );
+	}
+
+	public function test_width_follows_the_last_scan(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$state = \Performant\AccessibilityChecker\Scan\State::start( 'all', 390 );
+		\Performant\AccessibilityChecker\Scan\State::end( $state, 'finished' );
+		$html = $this->screen_html();
+		$this->assertMatchesRegularExpression( '/value="390" checked=.checked./', $html );
+		$this->assertDoesNotMatchRegularExpression( '/value="1280"[^>]*checked/', $html );
+	}
+
+	public function test_width_radios_are_disabled_while_a_scan_runs(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		\Performant\AccessibilityChecker\Scan\State::start( 'all', 390 );
+		$html = $this->screen_html();
+		$this->assertSame( 2, preg_match_all( '/name="perfa11y-width"[^>]*disabled/', $html ) );
+		$this->assertMatchesRegularExpression( '/value="390" checked=.checked./', $html );
+	}
 }

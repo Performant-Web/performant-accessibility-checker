@@ -6,7 +6,7 @@
  * mu-plugins as perfa11y-a11y-lab.php; `off` removes it and deletes the lab pages. It uses no plugin
  * code, so it loads with the plugin inactive too.
  *
- * - On `init` it creates the eight lab pages (published, post meta `_e2e_a11y_lab` = 1) when missing.
+ * - On `init` it creates the nine lab pages (published, post meta `_e2e_a11y_lab` = 1) when missing.
  *   The meta key carries no `perfa11y`, so the org leftover scan never takes a lab page for our data.
  * - On `template_redirect` (priority 1, before canonical redirects) a lab page is printed by the lab's
  *   own bare template, from the markup below (never `post_content`, so no filter changes it).
@@ -37,6 +37,7 @@ function perfa11y_lab_titles(): array {
 		'lab-500'      => 'Lab 500',
 		'lab-redirect' => 'Lab redirect',
 		'lab-throw'    => 'Lab throw',
+		'lab-narrow'   => 'Lab narrow',
 	);
 }
 
@@ -58,6 +59,8 @@ function perfa11y_lab_markup( string $slug ): string {
 		case 'lab-review':
 			return '<div style="background-image:url(' . PERFA11Y_LAB_PNG . ');background-size:cover;padding:1em">'
 				. '<p style="color:#777777">A paragraph over a background image.</p></div>';
+		case 'lab-narrow': // Grey only under 600 px: reported at 390, not at 1,280 (F11).
+			return '<style>@media (max-width: 600px) { p { color: #999999 } }</style><p>A paragraph of black text on white.</p>';
 		case 'lab-many':
 			return str_repeat( $img, 300 );
 		default:

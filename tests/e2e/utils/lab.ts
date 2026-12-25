@@ -6,7 +6,7 @@ const LAB_FILE = 'wp-content/mu-plugins/perfa11y-a11y-lab.php';
 
 /**
  * `on` copies the lab into the tests site's mu-plugins and runs WP-CLI once, so its `init` creates the
- * eight pages before the spec asks for them. `off` removes the file first (otherwise WP-CLI's own `init`
+ * nine pages before the spec asks for them. `off` removes the file first (otherwise WP-CLI's own `init`
  * would make the pages again), then deletes every post carrying the lab's meta.
  */
 export function accessibilityLab( action: 'on' | 'off' ): void {
