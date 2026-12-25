@@ -8,6 +8,7 @@
 namespace Performant\AccessibilityChecker\Tests\Fixes;
 
 use InvalidArgumentException;
+use Performant\AccessibilityChecker\Fixes\ContentFixes;
 use Performant\AccessibilityChecker\Fixes\Registry;
 use WP_UnitTestCase;
 
@@ -56,5 +57,27 @@ class RegistryTest extends WP_UnitTestCase {
 	public function test_unknown_slug_throws(): void {
 		$this->expectException( InvalidArgumentException::class );
 		Registry::set( 'nope', true );
+	}
+
+	public function test_boot_hooks_one_content_filter_for_three_slugs(): void {
+		remove_filter( 'the_content', array( ContentFixes::class, 'filter' ), 20 );
+		update_option( 'perfa11y_fixes', array( 'no-target', 'no-redundant-title', 'no-positive-tabindex' ), true );
+		Registry::boot();
+		global $wp_filter;
+		$hooked = 0;
+		foreach ( $wp_filter['the_content']->callbacks[20] ?? array() as $callback ) {
+			if ( array( ContentFixes::class, 'filter' ) === $callback['function'] ) {
+				++$hooked;
+			}
+		}
+		$this->assertSame( 1, $hooked );
+		remove_filter( 'the_content', array( ContentFixes::class, 'filter' ), 20 );
+		delete_option( 'perfa11y_fixes' );
+	}
+
+	public function test_content_slugs_are_known(): void {
+		foreach ( array( 'no-target', 'no-redundant-title', 'no-positive-tabindex' ) as $slug ) {
+			$this->assertSame( ContentFixes::class, Registry::FIXES[ $slug ] );
+		}
 	}
 }

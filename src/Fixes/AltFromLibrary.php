@@ -8,7 +8,6 @@
 namespace Performant\AccessibilityChecker\Fixes;
 
 use Performant\AccessibilityChecker\AltText\Query;
-use Performant\AccessibilityChecker\Inventory;
 use WP_HTML_Tag_Processor;
 
 /**
@@ -16,13 +15,15 @@ use WP_HTML_Tag_Processor;
  */
 final class AltFromLibrary {
 
-	private const PREVIEW_POSTS   = 100;
 	private const PREVIEW_CHANGES = 50;
 
 	/**
 	 * Hook the filter.
+	 *
+	 * @param string $slug Fix slug (unused).
 	 */
-	public static function hook(): void {
+	public static function hook( string $slug = '' ): void {
+		unset( $slug );
 		add_filter( 'wp_content_img_tag', array( self::class, 'filter' ), 10, 3 );
 	}
 
@@ -75,7 +76,7 @@ final class AltFromLibrary {
 	 * @return array{posts:int,images:int,changes:list<array{post_id:int,title:string,attachment_id:int,thumbnail:string,alt:string}>}
 	 */
 	public static function preview(): array {
-		$posts = self::read_posts();
+		$posts = Preview::recent_posts();
 		$ids   = array();
 		foreach ( $posts as $post ) {
 			$ids = array_merge( $ids, self::attachment_ids( $post->post_content ) );
@@ -113,22 +114,6 @@ final class AltFromLibrary {
 			'images'  => $images,
 			'changes' => $changes,
 		);
-	}
-
-	/**
-	 * The published, unprotected posts of F1's post types, newest modified first: one query.
-	 *
-	 * @return array<int,object{ID:string,post_title:string,post_content:string}>
-	 */
-	private static function read_posts(): array {
-		global $wpdb;
-		$types = Inventory::post_types();
-		$in    = implode( ',', array_fill( 0, count( $types ), '%s' ) );
-		$sql   = "SELECT ID, post_title, post_content FROM {$wpdb->posts}
-			WHERE post_type IN ({$in}) AND post_status = 'publish' AND post_password = ''
-			ORDER BY post_modified_gmt DESC, ID DESC LIMIT %d";
-		$found = $wpdb->get_results( $wpdb->prepare( $sql, array_merge( $types, array( self::PREVIEW_POSTS ) ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		return is_array( $found ) ? $found : array();
 	}
 
 	/**

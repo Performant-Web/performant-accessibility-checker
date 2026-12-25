@@ -1,6 +1,6 @@
 <?php
 /**
- * Which fixes exist, which are on, and their hooks (SPEC F6).
+ * Which fixes exist, which are on, and their hooks (SPEC F6, F8).
  *
  * @package Performant\AccessibilityChecker
  */
@@ -17,10 +17,13 @@ final class Registry {
 	public const OPTION = 'perfa11y_fixes';
 
 	/**
-	 * Every fix there is: slug => class with a static hook().
+	 * Every fix there is: slug => class with a static hook( $slug ); one class may serve several slugs.
 	 */
 	public const FIXES = array(
-		'alt-from-library' => AltFromLibrary::class,
+		'alt-from-library'     => AltFromLibrary::class,
+		'no-target'            => ContentFixes::class,
+		'no-redundant-title'   => ContentFixes::class,
+		'no-positive-tabindex' => ContentFixes::class,
 	);
 
 	/**
@@ -28,7 +31,7 @@ final class Registry {
 	 */
 	public static function boot(): void {
 		foreach ( self::enabled() as $slug ) {
-			call_user_func( array( self::FIXES[ $slug ], 'hook' ) );
+			call_user_func( array( self::FIXES[ $slug ], 'hook' ), $slug );
 		}
 	}
 

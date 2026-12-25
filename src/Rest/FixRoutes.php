@@ -1,6 +1,6 @@
 <?php
 /**
- * The fix routes (SPEC §9, F6).
+ * The fix routes (SPEC §9, F6, F8).
  *
  * @package Performant\AccessibilityChecker
  */
@@ -9,6 +9,7 @@ namespace Performant\AccessibilityChecker\Rest;
 
 use Performant\AccessibilityChecker\Core\Events;
 use Performant\AccessibilityChecker\Fixes\AltFromLibrary;
+use Performant\AccessibilityChecker\Fixes\Preview;
 use Performant\AccessibilityChecker\Fixes\Registry;
 use Performant\AccessibilityChecker\Rest;
 use WP_Error;
@@ -16,7 +17,7 @@ use WP_REST_Request;
 use WP_REST_Response;
 
 /**
- * The preview of the alt-from-library fix and the switch for every fix.
+ * The preview of each fix and the switch for every fix.
  */
 final class FixRoutes {
 
@@ -26,7 +27,7 @@ final class FixRoutes {
 	public static function register(): void {
 		register_rest_route(
 			Rest::NAMESPACE_,
-			'/fixes/alt-from-library/preview',
+			'/fixes/(?P<slug>[a-z-]+)/preview',
 			array(
 				'methods'             => 'GET',
 				'callback'            => array( self::class, 'preview' ),
@@ -48,16 +49,23 @@ final class FixRoutes {
 	}
 
 	/**
-	 * GET /fixes/alt-from-library/preview.
+	 * GET /fixes/<slug>/preview: what the fix would change; writes nothing.
+	 *
+	 * @param WP_REST_Request $request The request.
 	 *
 	 * @return WP_REST_Response|WP_Error
 	 */
-	public static function preview() {
+	public static function preview( WP_REST_Request $request ) {
 		$gate = Rest::cleaned();
 		if ( $gate ) {
 			return $gate;
 		}
-		return new WP_REST_Response( AltFromLibrary::preview() + array( 'on' => Registry::is_on( 'alt-from-library' ) ) );
+		$slug = (string) $request['slug'];
+		if ( ! isset( Registry::FIXES[ $slug ] ) ) {
+			return Rest::error( 'perfa11y_unknown_fix', 404, __( 'This fix does not exist.', 'performant-accessibility-checker' ) );
+		}
+		$answer = 'alt-from-library' === $slug ? AltFromLibrary::preview() : Preview::content( $slug );
+		return new WP_REST_Response( $answer + array( 'on' => Registry::is_on( $slug ) ) );
 	}
 
 	/**

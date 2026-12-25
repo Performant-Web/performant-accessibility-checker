@@ -119,4 +119,48 @@ class FixRoutesTest extends WP_UnitTestCase {
 			$response->get_data()
 		);
 	}
+
+	private function preview( string $slug ) {
+		return rest_do_request( new WP_REST_Request( 'GET', '/performant-a11y/v1/fixes/' . $slug . '/preview' ) );
+	}
+
+	public function test_content_preview_permissions_and_unknown(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$this->assertSame( 403, $this->preview( 'no-target' )->get_status() );
+		wp_set_current_user( 0 );
+		$this->assertSame( 401, $this->preview( 'no-target' )->get_status() );
+		wp_set_current_user( $this->admin );
+		$response = $this->preview( 'nope' );
+		$this->assertSame( 404, $response->get_status() );
+		$this->assertSame( 'perfa11y_unknown_fix', $response->as_error()->get_error_code() );
+	}
+
+	public function test_content_preview_answer(): void {
+		self::factory()->post->create( array( 'post_content' => '<a href="/x" target="_blank">x</a>' ) );
+		$response = $this->preview( 'no-target' );
+		$this->assertSame( 200, $response->get_status() );
+		$data = $response->get_data();
+		$this->assertSame( 1, $data['posts'] );
+		$this->assertSame( 1, $data['changes'] );
+		$this->assertCount( 1, $data['examples'] );
+		$this->assertFalse( $data['on'] );
+	}
+
+	public function test_content_preview_cleaned(): void {
+		update_site_option( Lifecycle::CLEANED_OPTION, 1 );
+		$this->assertSame( 409, $this->preview( 'no-target' )->get_status() );
+	}
+
+	public function test_content_fix_on_logs(): void {
+		$response = $this->post(
+			array(
+				'fix' => 'no-target',
+				'on'  => true,
+			)
+		);
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertContains( 'no-target', get_option( 'perfa11y_fixes' ) );
+		$this->assertSame( 1, $this->fix_entries() );
+		$this->assertTrue( $this->preview( 'no-target' )->get_data()['on'] );
+	}
 }
