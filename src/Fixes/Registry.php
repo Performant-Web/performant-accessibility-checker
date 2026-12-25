@@ -24,6 +24,9 @@ final class Registry {
 		'no-target'            => ContentFixes::class,
 		'no-redundant-title'   => ContentFixes::class,
 		'no-positive-tabindex' => ContentFixes::class,
+		'search-label'         => Labels::class,
+		'comment-labels'       => Labels::class,
+		'read-more-title'      => ReadMore::class,
 	);
 
 	/**
