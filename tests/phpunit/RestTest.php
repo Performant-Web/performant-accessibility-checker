@@ -508,4 +508,53 @@ class RestTest extends WP_UnitTestCase {
 		$this->assertSame( 'perfa11y_cleaned', $response->as_error()->get_error_code() );
 		$this->assertFalse( get_option( 'perfa11y_keep_data' ) );
 	}
+
+	public function test_editor_route(): void {
+		$post   = self::factory()->post->create( array( 'post_author' => $this->admin_a ) );
+		$author = self::factory()->user->create( array( 'role' => 'author' ) );
+		$other  = self::factory()->post->create( array( 'post_author' => $author ) );
+		$ok     = $this->call( 'GET', '/editor/' . $post );
+		$this->assertSame( 200, $ok->get_status() );
+		$this->assertSame( $post, $ok->get_data()['post_id'] );
+
+		$this->assertSame( 404, $this->call( 'GET', '/editor/999999' )->get_status() );
+		$this->assertSame( 'perfa11y_no_post', $this->call( 'GET', '/editor/999999' )->as_error()->get_error_code() );
+		register_post_type( 'perfa11y_hidden', array( 'public' => false ) );
+		$hidden = self::factory()->post->create( array( 'post_type' => 'perfa11y_hidden' ) );
+		$this->assertSame( 404, $this->call( 'GET', '/editor/' . $hidden )->get_status() );
+
+		add_filter(
+			'map_meta_cap',
+			static fn( $caps, $cap ) => 'edit_post' === $cap ? array( 'do_not_allow' ) : $caps,
+			10,
+			2
+		);
+		$denied = $this->call( 'GET', '/editor/' . $other );
+		$this->assertSame( 403, $denied->get_status() );
+		$this->assertSame( 'perfa11y_cannot_edit', $denied->as_error()->get_error_code() );
+		remove_all_filters( 'map_meta_cap' );
+
+		wp_set_current_user( $author );
+		$this->assertSame( 403, $this->call( 'GET', '/editor/' . $other )->get_status() );
+		$this->assertSame( 'rest_forbidden', $this->call( 'GET', '/editor/' . $other )->as_error()->get_error_code() );
+		wp_set_current_user( 0 );
+		$this->assertSame( 401, $this->call( 'GET', '/editor/' . $post )->get_status() );
+	}
+
+	public function test_editor_route_query_budget(): void {
+		$post = self::factory()->post->create( array( 'post_content' => '<img src="a.jpg">' ) );
+		$this->call( 'GET', '/editor/' . $post ); // Warm WordPress's own caches.
+		global $wpdb;
+		$ours  = 0;
+		$count = static function ( $sql ) use ( &$ours, $wpdb ) {
+			if ( false !== strpos( $sql, $wpdb->prefix . 'perfa11y_' ) ) {
+				++$ours;
+			}
+			return $sql;
+		};
+		add_filter( 'query', $count );
+		$this->call( 'GET', '/editor/' . $post );
+		remove_filter( 'query', $count );
+		$this->assertLessThanOrEqual( 4, $ours );
+	}
 }
