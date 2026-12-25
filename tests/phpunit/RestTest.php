@@ -42,6 +42,7 @@ class RestTest extends WP_UnitTestCase {
 		Lifecycle::ensure_tables();
 		$this->clear();
 		update_option( 'show_on_front', 'posts' );
+		add_filter( 'perfa11y_taxonomies', '__return_empty_array' ); // Uncategorized would add an archive row.
 		$this->admin_a = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		$this->admin_b = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		wp_set_current_user( $this->admin_a );
@@ -104,7 +105,11 @@ class RestTest extends WP_UnitTestCase {
 	private function start_scanning( int $posts = 5 ): void {
 		$this->make_posts( $posts );
 		$this->call( 'POST', '/scan', array( 'scope' => 'all' ) );
-		$this->assertSame( 'scanning', $this->call( 'POST', '/scan/step' )->get_data()['phase'] );
+		$phase = '';
+		for ( $i = 0; $i < 3 && 'scanning' !== $phase; $i++ ) { // Posts, then the archives.
+			$phase = $this->call( 'POST', '/scan/step' )->get_data()['phase'];
+		}
+		$this->assertSame( 'scanning', $phase );
 	}
 
 	private function age_heartbeat( int $seconds ): void {
@@ -244,7 +249,8 @@ class RestTest extends WP_UnitTestCase {
 		global $wpdb;
 		$wpdb->query( 'UPDATE ' . Lifecycle::table( 'pages' ) . " SET scan_status = 'ok', scanned = '2999-01-01 00:00:00'" );
 		$this->call( 'POST', '/scan', array( 'scope' => 'changed' ) );
-		$data = $this->call( 'POST', '/scan/step' )->get_data();
+		$this->call( 'POST', '/scan/step' ); // The posts.
+		$data = $this->call( 'POST', '/scan/step' )->get_data(); // The archives, then nothing is queued.
 		$this->assertSame( 'finished', $data['phase'] );
 		$this->assertTrue( $data['nothing_changed'] );
 		$this->assertSame( 'scan', Events::recent( 1 )[0]['kind'] );

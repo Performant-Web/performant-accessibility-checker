@@ -1,6 +1,6 @@
 <?php
 /**
- * One batch of the inventory of public pages (SPEC F1, steps 1 to 3).
+ * One batch of the inventory of public pages (SPEC F1, steps 1 to 3; the archives of F10 come between step 2 and step 3).
  *
  * @package Performant\AccessibilityChecker
  */
@@ -24,13 +24,11 @@ final class Inventory {
 	 * Run one batch.
 	 *
 	 * @param int           $scan_id The scan's id (stored as `seen`).
-	 * @param string        $scope   `all` or `changed`.
 	 * @param int           $done    Posts the inventory has read so far.
-	 * @param int           $width   The scan's frame width: `changed` queues rows scanned at another.
 	 * @param callable|null $now     Returns the time in seconds as a float; a test can replace it.
-	 * @return array{done:int,finished:bool,public_total:?int,queued:?int}
+	 * @return array{done:int,finished:bool,public_total:?int}
 	 */
-	public static function batch( int $scan_id, string $scope, int $done, int $width = 1280, ?callable $now = null ): array {
+	public static function batch( int $scan_id, int $done, ?callable $now = null ): array {
 		$now   = $now ?? static fn(): float => microtime( true );
 		$start = (float) $now();
 		$rows  = array();
@@ -70,7 +68,6 @@ final class Inventory {
 			'done'         => $done,
 			'finished'     => $finished,
 			'public_total' => $total,
-			'queued'       => $finished ? self::finish( $scan_id, $scope, $width ) : null,
 		);
 	}
 
@@ -94,7 +91,7 @@ final class Inventory {
 	/**
 	 * The static front page's id, or 0 when the home page shows posts.
 	 */
-	private static function front_page(): int {
+	public static function front_page(): int {
 		return 'page' === get_option( 'show_on_front' ) ? (int) get_option( 'page_on_front' ) : 0;
 	}
 
@@ -182,7 +179,7 @@ final class Inventory {
 	 * @param string $modified UTC date.
 	 * @return array<int,int|string>|null
 	 */
-	private static function row( int $scan_id, string $url, string $type, string $subtype, int $object_id, int $is_home, string $modified ): ?array {
+	public static function row( int $scan_id, string $url, string $type, string $subtype, int $object_id, int $is_home, string $modified ): ?array {
 		/**
 		 * Filters whether an address is left out of the page list.
 		 *
@@ -209,7 +206,7 @@ final class Inventory {
 	 *
 	 * @param array<int,array<int,int|string>> $rows Rows as built by row().
 	 */
-	private static function write( array $rows ): void {
+	public static function write( array $rows ): void {
 		global $wpdb;
 		$table = Lifecycle::table( 'pages' );
 		foreach ( array_chunk( $rows, self::CHUNK ) as $chunk ) {
@@ -235,7 +232,7 @@ final class Inventory {
 	 * @param int    $width   The scan's frame width.
 	 * @return int How many rows are queued.
 	 */
-	private static function finish( int $scan_id, string $scope, int $width ): int {
+	public static function finish( int $scan_id, string $scope, int $width ): int {
 		global $wpdb;
 		$pages = Lifecycle::table( 'pages' );
 		$finds = Lifecycle::table( 'findings' );

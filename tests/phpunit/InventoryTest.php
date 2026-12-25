@@ -7,6 +7,7 @@
 
 namespace Performant\AccessibilityChecker\Tests;
 
+use Performant\AccessibilityChecker\Archives;
 use Performant\AccessibilityChecker\Inventory;
 use Performant\AccessibilityChecker\Lifecycle;
 use Performant\AccessibilityChecker\Pages;
@@ -34,6 +35,7 @@ class InventoryTest extends WP_UnitTestCase {
 		$this->clear();
 		update_option( 'show_on_front', 'posts' );
 		update_option( 'page_on_front', 0 );
+		add_filter( 'perfa11y_taxonomies', '__return_empty_array' ); // Uncategorized would add an archive row.
 	}
 
 	public function tear_down() {
@@ -62,10 +64,17 @@ class InventoryTest extends WP_UnitTestCase {
 		$done    = 0;
 		$answers = array();
 		do {
-			$answer    = Inventory::batch( $this->scan, $scope, $done, $width, $now );
+			$answer    = Inventory::batch( $this->scan, $done, $now );
 			$answers[] = $answer;
 			$done      = $answer['done'];
 		} while ( ! $answer['finished'] && $done < 5000 );
+
+		$archives = 0;
+		do {
+			$step     = Archives::batch( $this->scan, $archives, $done, $now );
+			$archives = $step['done'];
+		} while ( ! $step['finished'] );
+		$answers[ count( $answers ) - 1 ]['queued'] = Inventory::finish( $this->scan, $scope, $width );
 		return $answers;
 	}
 
@@ -290,7 +299,7 @@ class InventoryTest extends WP_UnitTestCase {
 			return $sql;
 		};
 		add_filter( 'query', $spy );
-		$first = Inventory::batch( 1, 'all', 0 );
+		$first = Inventory::batch( 1, 0 );
 		remove_filter( 'query', $spy );
 
 		$this->assertSame( 500, $first['done'] );
@@ -298,7 +307,7 @@ class InventoryTest extends WP_UnitTestCase {
 
 		$count = 0;
 		add_filter( 'query', $spy );
-		Inventory::batch( 1, 'all', 500 );
+		Inventory::batch( 1, 500 );
 		remove_filter( 'query', $spy );
 		$this->assertLessThanOrEqual( 8, $count );
 	}
@@ -317,13 +326,60 @@ class InventoryTest extends WP_UnitTestCase {
 				return $sql;
 			};
 			add_filter( 'query', $spy );
-			$result = Inventory::batch( 1, $scope, 0 );
+			$result = Inventory::batch( 1, 0 );
+			$step   = Archives::batch( 1, 0, $result['done'] );
+			Inventory::finish( 1, $scope, 1280 );
 			remove_filter( 'query', $spy );
 
 			$this->assertTrue( $result['finished'], $scope );
 			$this->assertCount( 500, $this->rows(), $scope );
+			$this->assertTrue( $step['finished'], $scope );
 			$this->assertLessThanOrEqual( 8, $count, $scope );
 		}
+	}
+
+	public function test_changed_scope_queues_the_archive_of_a_changed_posts_categories(): void {
+		global $wpdb;
+		remove_filter( 'perfa11y_taxonomies', '__return_empty_array' );
+		$a   = self::factory()->category->create();
+		$b   = self::factory()->category->create();
+		$c   = self::factory()->category->create();
+		$one = $this->posts( 1, array( 'post_category' => array( $a ) ) )[0];
+		$two = $this->posts( 1, array( 'post_category' => array( $a, $b ) ) )[0];
+		$this->posts( 1, array( 'post_category' => array( $c ) ) );
+		$this->run_scan();
+		$table = Lifecycle::table( 'pages' );
+		$wpdb->query( "UPDATE {$table} SET scan_status = 'ok', scanned = '2030-01-01 00:00:00', queued = 0" );
+
+		$wpdb->update( $wpdb->posts, array( 'post_modified_gmt' => '2030-06-01 00:00:00' ), array( 'ID' => $one ) );
+		clean_post_cache( $one );
+		$answers = $this->run_scan( 'changed' );
+		$queued  = $wpdb->get_results( "SELECT object_type, object_id FROM {$table} WHERE queued = 1 AND is_home = 0", ARRAY_A );
+
+		// The post, and the category archive it is in; the home row is queued by the newest post's date.
+		$this->assertSame( 3, end( $answers )['queued'] );
+		$this->assertContains(
+			array(
+				'object_type' => 'term',
+				'object_id'   => (string) $a,
+			),
+			$queued
+		);
+		$this->assertNotContains(
+			array(
+				'object_type' => 'term',
+				'object_id'   => (string) $c,
+			),
+			$queued
+		);
+		$this->assertNotContains(
+			array(
+				'object_type' => 'term',
+				'object_id'   => (string) $b,
+			),
+			$queued
+		);
+		unset( $two );
 	}
 
 	public function test_saving_a_post_touches_neither_table(): void {

@@ -106,6 +106,8 @@ final class State {
 			'started'        => $now,
 			'finished'       => 0,
 			'inventory_done' => 0,
+			'posts_finished' => false,
+			'archives_done'  => 0,
 			'total'          => 0,
 			'done'           => 0,
 			'outcomes'       => array_fill_keys( self::OUTCOMES, 0 ),
