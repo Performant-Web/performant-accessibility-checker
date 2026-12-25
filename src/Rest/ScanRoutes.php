@@ -7,6 +7,7 @@
 
 namespace Performant\AccessibilityChecker\Rest;
 
+use Performant\AccessibilityChecker\Archives;
 use Performant\AccessibilityChecker\Core\Events;
 use Performant\AccessibilityChecker\Inventory;
 use Performant\AccessibilityChecker\Lifecycle;
@@ -131,11 +132,23 @@ final class ScanRoutes {
 	 * @param array<string,mixed> $state The state.
 	 */
 	private static function inventory_step( array $state ): WP_REST_Response {
-		$batch                   = Inventory::batch( (int) $state['id'], (string) $state['scope'], (int) $state['inventory_done'], State::width( $state ) );
-		$state['inventory_done'] = $batch['done'];
-		if ( null !== $batch['public_total'] ) {
-			$state['public_total'] = $batch['public_total'];
+		if ( empty( $state['posts_finished'] ) ) {
+			$batch                   = Inventory::batch( (int) $state['id'], (int) $state['inventory_done'] );
+			$state['inventory_done'] = $batch['done'];
+			if ( null !== $batch['public_total'] ) {
+				$state['public_total'] = $batch['public_total'];
+			}
+			$state['posts_finished'] = $batch['finished'];
+			State::save( $state );
+			return self::inventory_response( $state );
 		}
+
+		$batch                  = Archives::batch( (int) $state['id'], (int) ( $state['archives_done'] ?? 0 ), (int) $state['inventory_done'] );
+		$state['archives_done'] = $batch['done'];
+		if ( null !== $batch['total'] ) {
+			$state['public_total'] = (int) $state['public_total'] + $batch['total'];
+		}
+		$batch['queued'] = $batch['finished'] ? Inventory::finish( (int) $state['id'], (string) $state['scope'], State::width( $state ) ) : null;
 		if ( $batch['finished'] ) {
 			$state['total'] = (int) $batch['queued'];
 			if ( 0 === $state['total'] ) {
@@ -150,6 +163,15 @@ final class ScanRoutes {
 			$state['phase'] = 'scanning';
 		}
 		State::save( $state );
+		return self::inventory_response( $state );
+	}
+
+	/**
+	 * The answer to an inventory call that did not end the inventory.
+	 *
+	 * @param array<string,mixed> $state The state.
+	 */
+	private static function inventory_response( array $state ): WP_REST_Response {
 		return new WP_REST_Response(
 			array(
 				'phase'          => $state['phase'],

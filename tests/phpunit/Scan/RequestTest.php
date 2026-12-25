@@ -154,6 +154,21 @@ class RequestTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( wp_json_encode( home_url( '/?p=7' ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ), $out );
 	}
 
+	public function test_a_term_row_is_scanned_on_its_own_address_only() {
+		$this->set_permalink_structure( '/%postname%/' );
+		$a     = home_url( '/category/alpha/' );
+		$b     = home_url( '/category/beta/' );
+		$id    = $this->row( $a );
+		$token = Token::issue( $id );
+
+		$own = $this->serve( wp_parse_url( $a, PHP_URL_PATH ) . '?' . Request::ARG . '=' . $token, $token );
+		$this->assertStringContainsString( 'runner.js', $own );
+
+		$other = $this->serve( wp_parse_url( $b, PHP_URL_PATH ) . '?' . Request::ARG . '=' . $token, $token );
+		$this->assertStringNotContainsString( 'runner.js', $other );
+		$this->assertStringContainsString( '"outcome":"redirect"', $other );
+	}
+
 	public function test_the_same_plain_address_is_scanned() {
 		$this->set_permalink_structure( '' );
 		$id    = $this->row( home_url( '/?p=5' ) );
