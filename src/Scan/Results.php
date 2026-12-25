@@ -40,6 +40,10 @@ final class Results {
 		if ( null === Pages::find( $page_id ) ) {
 			return self::bad( 'perfa11y_no_page', 404 );
 		}
+		$width = $body['width'] ?? State::WIDTHS[0];
+		if ( ! State::valid_width( $width ) ) {
+			return self::refused();
+		}
 		$checked = self::check( $body );
 		if ( is_wp_error( $checked ) ) {
 			return $checked;
@@ -48,12 +52,17 @@ final class Results {
 		global $wpdb;
 		$pages      = Lifecycle::table( 'pages' );
 		$was_queued = 1 === (int) $wpdb->query( $wpdb->prepare( "UPDATE {$pages} SET queued = 0 WHERE id = %d AND queued = 1", $page_id ) );
+		$state      = State::get();
+		if ( $was_queued && 'scanning' === ( $state['phase'] ?? '' ) ) {
+			$width = State::width( $state );
+		}
 		$wpdb->update(
 			$pages,
 			array(
 				'scan_status' => $checked['status'],
 				'scan_detail' => $checked['detail'],
 				'scanned'     => gmdate( 'Y-m-d H:i:s' ),
+				'scan_width'  => (int) $width,
 			),
 			array( 'id' => $page_id )
 		);

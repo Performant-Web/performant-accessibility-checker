@@ -37,23 +37,32 @@ final class ScanRoutes {
 	 * @return array<non-falsy-string,array{0:string,1:array<string,mixed>}>
 	 */
 	private static function definitions(): array {
-		$id = Rest::required_arg( 'integer' );
+		$id    = Rest::required_arg( 'integer' );
+		$width = array( 'type' => 'integer' );
 		return array(
 			'/scan'        => array(
 				'scan_start',
 				array(
 					'scope' => array( 'enum' => array( 'all', 'changed' ) ) + Rest::required_arg( 'string' ),
+					'width' => $width,
 				),
 			),
 			'/scan/step'   => array( 'scan_step', array() ),
 			'/scan/resume' => array( 'scan_resume', array() ),
 			'/scan/cancel' => array( 'scan_cancel', array() ),
-			'/scan/page'   => array( 'scan_page', array( 'id' => $id ) ),
+			'/scan/page'   => array(
+				'scan_page',
+				array(
+					'id'    => $id,
+					'width' => $width,
+				),
+			),
 			'/scan/result' => array(
 				'scan_result',
 				array(
 					'id'    => $id,
 					'token' => array( 'type' => 'string' ),
+					'width' => $width,
 				),
 			),
 		);
@@ -71,10 +80,25 @@ final class ScanRoutes {
 		if ( $gate ) {
 			return $gate;
 		}
+		$width = self::width( $request );
+		if ( is_wp_error( $width ) ) {
+			return $width;
+		}
 		if ( State::running() ) {
 			return Rest::error( 'perfa11y_busy', 409 );
 		}
-		return new WP_REST_Response( State::start( (string) $request['scope'] ) );
+		return new WP_REST_Response( State::start( (string) $request['scope'], $width ) );
+	}
+
+	/**
+	 * The `width` asked for: 1280 when absent, a 400 when it is not one of State::WIDTHS (SPEC F11).
+	 *
+	 * @param WP_REST_Request $request The request.
+	 * @return int|WP_Error
+	 */
+	private static function width( WP_REST_Request $request ) {
+		$width = $request['width'] ?? State::WIDTHS[0];
+		return State::valid_width( $width ) ? (int) $width : Rest::error( 'perfa11y_bad_width', 400 );
 	}
 
 	/**
@@ -107,7 +131,7 @@ final class ScanRoutes {
 	 * @param array<string,mixed> $state The state.
 	 */
 	private static function inventory_step( array $state ): WP_REST_Response {
-		$batch                   = Inventory::batch( (int) $state['id'], (string) $state['scope'], (int) $state['inventory_done'] );
+		$batch                   = Inventory::batch( (int) $state['id'], (string) $state['scope'], (int) $state['inventory_done'], State::width( $state ) );
 		$state['inventory_done'] = $batch['done'];
 		if ( null !== $batch['public_total'] ) {
 			$state['public_total'] = $batch['public_total'];
@@ -155,7 +179,7 @@ final class ScanRoutes {
 		return new WP_REST_Response(
 			array(
 				'phase' => 'scanning',
-				'page'  => self::handout( $page ),
+				'page'  => self::handout( $page, State::width( $state ) ),
 				'done'  => $state['done'],
 				'total' => $state['total'],
 			)
@@ -177,15 +201,17 @@ final class ScanRoutes {
 	/**
 	 * A page with its address carrying a fresh token.
 	 *
-	 * @param array<string,mixed> $page The row.
-	 * @return array{id:int,url:string,token:string}
+	 * @param array<string,mixed> $page  The row.
+	 * @param int                 $width The frame width the browser uses.
+	 * @return array{id:int,url:string,token:string,width:int}
 	 */
-	private static function handout( array $page ): array {
+	private static function handout( array $page, int $width ): array {
 		$token = Token::issue( (int) $page['id'] );
 		return array(
 			'id'    => (int) $page['id'],
 			'url'   => add_query_arg( 'perfa11y_scan', $token, (string) $page['url'] ),
 			'token' => $token,
+			'width' => $width,
 		);
 	}
 
@@ -242,6 +268,10 @@ final class ScanRoutes {
 		if ( $gate ) {
 			return $gate;
 		}
+		$width = self::width( $request );
+		if ( is_wp_error( $width ) ) {
+			return $width;
+		}
 		if ( State::running() ) {
 			return Rest::error( 'perfa11y_busy', 409 );
 		}
@@ -249,7 +279,7 @@ final class ScanRoutes {
 		if ( null === $page ) {
 			return Rest::error( 'perfa11y_no_page', 404 );
 		}
-		return new WP_REST_Response( self::handout( $page ) );
+		return new WP_REST_Response( self::handout( $page, $width ) );
 	}
 
 	/**

@@ -59,7 +59,7 @@ class LifecycleTest extends WP_UnitTestCase {
 		Lifecycle::activate( false );
 
 		$this->assertSame(
-			array( 'id', 'url_hash', 'url', 'object_type', 'object_subtype', 'object_id', 'is_home', 'modified', 'seen', 'queued', 'scan_status', 'scan_detail', 'scanned', 'issues', 'reviews', 'elements', 'worst' ),
+			array( 'id', 'url_hash', 'url', 'object_type', 'object_subtype', 'object_id', 'is_home', 'modified', 'seen', 'queued', 'scan_status', 'scan_detail', 'scanned', 'scan_width', 'issues', 'reviews', 'elements', 'worst' ),
 			$this->columns( 'pages' )
 		);
 		$this->assertSame(
@@ -68,7 +68,7 @@ class LifecycleTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( array( 'url_hash' ), $this->index_columns( 'pages', 'url_hash' ) );
 		$this->assertSame( array( 'page_id', 'rule', 'kind' ), $this->index_columns( 'findings', 'page_rule_kind' ) );
-		$this->assertSame( 1, (int) get_option( 'perfa11y_db_version' ) );
+		$this->assertSame( 2, (int) get_option( 'perfa11y_db_version' ) );
 		$this->assertSame( array(), get_option( 'perfa11y_fixes' ) );
 	}
 

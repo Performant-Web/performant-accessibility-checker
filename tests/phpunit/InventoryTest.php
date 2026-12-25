@@ -54,14 +54,15 @@ class InventoryTest extends WP_UnitTestCase {
 	 *
 	 * @param string        $scope `all` or `changed`.
 	 * @param callable|null $now   The clock.
+	 * @param int           $width The scan's frame width.
 	 * @return array<int,array<string,mixed>> The batches' answers.
 	 */
-	private function run_scan( string $scope = 'all', ?callable $now = null ): array {
+	private function run_scan( string $scope = 'all', ?callable $now = null, int $width = 1280 ): array {
 		++$this->scan;
 		$done    = 0;
 		$answers = array();
 		do {
-			$answer    = Inventory::batch( $this->scan, $scope, $done, $now );
+			$answer    = Inventory::batch( $this->scan, $scope, $done, $width, $now );
 			$answers[] = $answer;
 			$done      = $answer['done'];
 		} while ( ! $answer['finished'] && $done < 5000 );
@@ -195,6 +196,21 @@ class InventoryTest extends WP_UnitTestCase {
 		$this->assertSame( 2, end( $answers )['queued'] );
 		$queued = $wpdb->get_col( "SELECT object_id FROM {$table} WHERE queued = 1 ORDER BY is_home DESC" );
 		$this->assertSame( array( '0', (string) $ids[0] ), $queued );
+	}
+
+	public function test_changed_scope_queues_rows_scanned_at_another_width(): void {
+		global $wpdb;
+		$this->posts( 3 );
+		$this->run_scan();
+		$table = Lifecycle::table( 'pages' );
+		$wpdb->query( "UPDATE {$table} SET scan_status = 'ok', scanned = '2030-01-01 00:00:00', scan_width = 390, queued = 0" );
+
+		$answers = $this->run_scan( 'changed', null, 1280 );
+		$this->assertSame( 4, end( $answers )['queued'] );
+
+		$wpdb->query( "UPDATE {$table} SET queued = 0" );
+		$answers = $this->run_scan( 'changed', null, 390 );
+		$this->assertSame( 0, end( $answers )['queued'] );
 	}
 
 	public function test_trashed_post_loses_row_and_findings(): void {
