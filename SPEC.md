@@ -7,7 +7,7 @@
 | Slug | `performant-accessibility-checker` (free on WordPress.org when checked 2026-12-06; recheck before submission) |
 | Status | draft |
 | Category | site-health-performance |
-| Last updated | 2026-12-19 |
+| Last updated | 2026-12-25 |
 | Minimum versions | WordPress 6.8, PHP 8.0 (factory `research/PRODUCTION_PROFILE.md`). The scan also needs a current desktop browser (Chrome, Edge, Firefox or Safari) on the owner's side |
 | Research | factory `research/performant-accessibility-checker.md` (figures of 2026-12-06), rechecked in §4 and §16 |
 | Taste and defaults | factory [`design-guidance.md`](https://github.com/Performant-Web/factory/blob/main/design-guidance.md) |
@@ -85,6 +85,20 @@ From 109 one- and two-star reviews of the category's top plugins, keyword-tagged
 | *Auto Image Attributes:* alt text, title, caption and description filled from the file name on upload and for the whole library in one click | not doing: alt text is typed by a person who has seen the image | F5, Must never 3 |
 | *Auto Image Attributes:* image attributes as columns in the media library's list view | later; v0.1 has its own list of the images that lack alt text | F5 |
 
+**v0.2 parity rows.** Each "later" row above that v0.2 takes up is answered here; the v0.1 rows stay as written. Rows are in the order of the table above.
+
+| Their feature | Ours | Where |
+| --- | --- | --- |
+| Scans a post or page when it is saved; results in the block editor's sidebar and the classic editor's box | **v0.2:** the stored results of the post's page in the same two places, with "Scan this page" in the editor and a "Changed since scan" line after each save. The scan itself still runs in the owner's browser and starts with a press; saving a post still runs nothing of ours | F9 |
+| *WP Accessibility:* enforces and reports missing alt attributes while editing | **v0.2:** reports them (images in the post without alt text, in the same editor panel); nothing blocks saving | F9 |
+| 12 fixes (the half of them that change a tag's attributes in post content or in a form core prints) | **v0.2:** six more fixes, one switch each, with the preview of F6: no target on content links, no redundant `title` attributes, no positive `tabindex` in content, a label for the search field, labels for the comment fields, the post title in "read more" links | F8 |
+| *Ally:* guided and one-click fixes for forms and keyboard navigation | **v0.2:** the form-label and `tabindex` fixes of F8, each with its preview | F8 |
+| *WP Accessibility:* fixes for themes, core and content (the rows that change attributes) | **v0.2:** the same six fixes | F8 |
+| *WP Accessibility:* search the media library by alt text | **v0.2:** the search box of the media library's list view also matches alt text | F12 |
+| *Auto Image Attributes:* image attributes as columns in the media library's list view | **v0.2:** an "Alt text" column in the list view (the text, "Missing" or "Decorative"). Read-only | F12 |
+| Scans posts and pages (other post types in its paid version) | **v0.2:** also the archive page of every public taxonomy term and of every post type that has an archive | F10 |
+| *(v0.1 scans each page once, in a frame 1,280 pixels wide)* | **v0.2:** a second choice of width, a phone's (390 pixels), for every kind of scan | F11 |
+
 ## 5. Search keywords
 
 | Field | Value |
@@ -134,6 +148,21 @@ The plugin does the whole job for one site, and all of it is free: no account, n
 - **Scanning as a logged-in user, at a phone's width, or pages that are not posts** (term, date and author archives, search results, a cart with items in it): later. v0.1 scans each page once, logged out, in a frame 1,280 pixels wide.
 - **Readability scores and level AAA checks.** v0.1 covers levels A and AA and axe-core's best practices.
 - **Checking PDFs, video captions or audio.** axe-core reads HTML.
+
+**Scope in v0.2.** v0.2 is the second version. It takes the free items that the v0.1 text marks **later**, and only those that fit §6. Every line below is **v0.2**; the v0.1 table above is unchanged.
+
+| Capability | In v0.2 |
+| --- | --- |
+| **v0.2** Results in the block editor's sidebar and the classic editor's box: the page's stored findings, "Scan this page", and the images in the post without alt text | yes (F9) |
+| **v0.2** Six more fixes, one switch each, each with a preview: no `target` on content links, no redundant `title` attributes, no positive `tabindex` in content, a label for the search field, labels for the comment fields, the post title in "read more" links | yes (F8) |
+| **v0.2** Archive pages in the page list: the first page of every public term archive that has posts, and the archive of every post type that has one | yes (F10) |
+| **v0.2** A choice of frame width for a scan: a desktop's (1,280 pixels) or a phone's (390 pixels) | yes (F11) |
+| **v0.2** The media library's list view: an Alt text column, and search that also matches alt text | yes (F12) |
+
+**Not doing in v0.2:**
+- **Date archives and search results.** They have no address to list: the plugin would have to invent addresses, and a scan reads only addresses the site itself gives for a piece of content or a term.
+- **Paginated archive addresses** (page 2 and on) stay out as in v0.1.
+- **Stopping a save because alt text is missing.** The editor panel reports; it never blocks.
 
 ## 8. User flows and acceptance criteria
 
@@ -348,6 +377,109 @@ WP-CLI. There is no `scan` command: a scan needs a browser, and `wp help perform
 - [ ] Given a scan of the lab, then `wp performant-a11y list --rule=image-alt --format=csv` prints valid CSV with the eight columns and exactly 2 data lines, and exits 0; `--impact=huge` exits 2.
 - [ ] Given 2,000 rows and 40,000 findings, then the Issues and Pages tabs render within §10, and the Pages tab paginates at 50.
 
+## 8b. v0.2 flows and acceptance criteria
+
+Everything in this section is **v0.2**. It continues §8: the same words, the same capability (`manage_options`, filter `perfa11y_capability`), the same rules about states, and the v0.1 flows F1 to F7 are unchanged. v0.2 is done when every box below is ticked, on top of v0.1's.
+
+**Build order (v0.2).** Milestone 5: F11 (the scan's width: a column, one choice) and F10 (archive rows). Milestone 6: F8 (the six fixes and their previews). Milestone 7: F9 and F12. Milestone 5 comes first because it changes the table and the scan; the others only add to it. Nothing here waits for a release of v0.1.
+
+**F8 More fixes.** *(v0.2.)* Code: `Fixes\ContentFixes`, `Fixes\Labels`, `Fixes\ReadMore`, `Fixes\Preview`, registered by `Fixes\Registry` (F6), and six more cards on the Fixes tab. Each fix is off by default, has its own slug in the option `perfa11y_fixes`, its own Preview and its own switch, which sits inside that fix's preview panel exactly as in F6: before a preview has been shown, nothing on the tab switches it on. Switching on or off writes an event-log entry with the user's id, as in F6. While one is on the tab says so, with "Switch off" and the page-cache line of F6. Every fix changes attributes of tags that WordPress itself prints or passes through a filter; none adds a script, a style or an element (Must never 1), none writes to the database (Must never 3), and each uses `WP_HTML_Tag_Processor`, never a regular expression over HTML.
+
+| Slug | Hook | It changes a tag when **all** of these hold |
+| --- | --- | --- |
+| `no-target` | `the_content` | the tag is an `a` with `target="_blank"` (or any `target` other than `_self`); it then removes the `target` attribute and leaves every other attribute, `rel` included, alone |
+| `no-redundant-title` | `the_content` | the tag is an `a` or `img` whose `title` equals, after trimming and ignoring case, the link's text or the image's `alt`; it then removes the `title` attribute |
+| `no-positive-tabindex` | `the_content` | the tag has a `tabindex` that is a whole number above 0; it then sets `tabindex` to `0` |
+| `search-label` | `get_search_form` | the form's markup holds an `input` of type `search` with no `aria-label`, no `aria-labelledby` and no `label` element that names its `id`; it then adds `aria-label` with the text "Search" (translated) |
+| `comment-labels` | `comment_form_fields` | for the fields named `comment`, `author`, `email` and `url`: the field's markup holds an `input` or `textarea` with no `aria-label`, no `aria-labelledby` and no `label` element that names its `id`; it then adds `aria-label` with the text "Comment", "Name", "Email" or "Website" (translated). Other fields, and a form without these names, are left alone |
+| `read-more-title` | `the_content_more_link` | the filtered markup holds an `a` with no `aria-label`; it then adds `aria-label` with "Continue reading <post title>" (translated; the title is escaped as an attribute value). With no current post, nothing |
+
+Changes are made to the HTML sent, never to the stored content (Must never 3). When a theme or a builder prints its own search form or comment fields without these filters, the fix does not see them, and the scan still reports them.
+
+**Previews.** `GET /fixes/<slug>/preview` is the same shape as F6's, with one count per fix. For the three content fixes it reads the stored content of the 100 most recently modified published posts of F1's post types, applies the conditions to each tag, and shows how many posts were read, how many tags would change, and the first 50 changes (post title, the tag before and after, shown as text). For `search-label` it renders the site's own search form (`get_search_form( [ 'echo' => false ] )`) without and with the fix and shows both, as text. For `comment-labels` it does the same with the fields array the site's comment form builds for the most recently modified published post that accepts comments. For `read-more-title` it applies the fix to the "read more" link of the most recently modified published post that has a `<!--more-->` tag. Empty states: "None of the 100 most recently changed posts has a tag this fix would change." (content fixes); "This site's search form already has a label." / "No post accepts comments, so there is nothing to show." / "No post has a "read more" link." Error state: a preview that cannot render (a theme's fatal error is not caught) is the same 500 that page would give, shown by the tab's REST error line. Permission: the capability of the screen; a request without it answers 403.
+
+Out of scope: any fix that adds an element, a style or a script; fixes that need the whole page's HTML; changing stored content; fixes for tags the filters above do not see.
+- [ ] Given each of the six fixes off (the default), then a fixture page with a tag each fix would change is sent byte for byte as without the plugin, and the request made 0 queries of ours.
+- [ ] Given `no-target` on and a content link `<a href="/x" target="_blank" rel="noopener">x</a>`, then the page has `<a href="/x" rel="noopener">x</a>` and `post_content` is unchanged.
+- [ ] Given `no-redundant-title` on, then `<a title="About us">About us</a>` loses its `title`, `<a title="Opens the PDF">About us</a>` keeps it, and `<img alt="Kettle" title="kettle">` loses its `title`.
+- [ ] Given `no-positive-tabindex` on, then `tabindex="3"` becomes `tabindex="0"`, and `tabindex="0"`, `tabindex="-1"` and `tabindex="x"` are sent unchanged.
+- [ ] Given `search-label` on, then a core search form without a label gets `aria-label="Search"`, and one whose input has a matching `label` is sent unchanged.
+- [ ] Given `comment-labels` on and a theme whose comment fields have no labels, then `comment`, `author`, `email` and `url` each get their `aria-label`, and a field named `cookies` is unchanged.
+- [ ] Given `read-more-title` on, a post titled `5" <b>pipe</b>` has a "read more" link whose `aria-label` is escaped and the page's HTML stays well formed.
+- [ ] Given 3 posts, of which 2 hold one `target="_blank"` link each, then the `no-target` preview reads "3 posts read, 2 tags would change" and lists those 2.
+- [ ] Given the Fixes tab before any preview, then no control on it switches any of the six on.
+- [ ] Given a fix is switched off, then the next request returns the original tag.
+- [ ] Given a subscriber, then `GET /fixes/no-target/preview` answers 403, and `POST /fixes` with an unknown slug answers 400 `perfa11y_unknown_fix`.
+
+**F9 Results in the editors.** *(v0.2.)* Code: `Editor\Panel`, `Editor\PostReport`, `Rest\EditorRoutes`, `assets/editor.js`, `assets/editor-classic.js`. On the screen that edits a post of one of F1's post types, a user with the screen's capability and `edit_post` for that post sees a panel named "Accessibility Checker": in the block editor, a sidebar panel (`PluginDocumentSettingPanel`); in the classic editor, a box under the content. For any other user nothing is added and nothing is loaded. The panel shows:
+1. **The page's last scan**: its F3 label, the date, and the findings that are not ignored (title, impact, the number of elements), highest impact first, with "Open in Accessibility Checker" linking to that page's view (F4). It never shows a score or a grade (Must never 2). The limits sentence of F7 sits under it. If the post's `modified` is later than `scanned`, the line "Changed since scan" shows.
+2. **Scan this page**: `POST /scan/page` and the same frame and `POST /scan/result` as F3, run from the editor in a frame 1,280 pixels wide (the width chosen last on our screen, F11). Refused while a scan is running (409): the button says "A scan is running" and is disabled. The editor's own unsaved changes are not scanned: the frame loads the published page, and the panel says so. After a save the panel reloads its data and shows "Changed since scan".
+3. **Images without alt text in this post**: up to 50 images from the post's stored content, read with `WP_HTML_Tag_Processor`, that have no `alt` attribute or an empty one after trimming, and no `role="presentation"`, `role="none"` or `aria-hidden="true"`; each with its `src` as text and the post's library attachment (the `wp-image-<id>` class) linked to the Alt text tab when it has one. It reports; nothing blocks a save.
+
+Nothing is hooked when a post is saved, and nothing is scanned automatically: a scan starts only with a press (Must never 6). The panel makes no request until it opens (block editor: when the panel is first opened; classic: when the page loads, one `GET /editor/<id>`).
+
+States. *Empty:* a post that was never scanned: "This page has not been scanned." and the button; no findings: "The automated checks found nothing on this page."; no image without alt: "Every image in this post has alt text." *Not yet public:* a draft, pending, private, password-protected or future post: "Publish this post to scan it." and no button, since a scan reads the public page. *Error:* a failed `GET /editor/<id>`: "The results could not be loaded: <message>" with a retry. *Permission:* above; `GET /editor/<id>` answers 403 `perfa11y_cannot_edit` without `edit_post` for the post.
+
+Out of scope: scanning the unsaved content; scanning on every save; blocks that stop a save; highlighting anything in the editor.
+- [ ] Given a post of F1's types and an administrator, then the block editor shows the panel and the classic editor shows the box; given a user without our capability (an author with `edit_post` on the post), neither shows and `editor.js` is not enqueued.
+- [ ] Given a scanned `ok` page with 2 issues, then the panel lists those 2 with impact and element counts, and the "Open in Accessibility Checker" link opens the page view.
+- [ ] Given the post is updated after its scan, then the panel reads "Changed since scan"; when "Scan this page" finishes, the line is gone and the findings are the new ones.
+- [ ] Given a scan is running (F3), then the button is disabled with "A scan is running", and `POST /scan/page` answers 409 as in F3.
+- [ ] Given a draft, then the panel reads "Publish this post to scan it." and has no button.
+- [ ] Given content with 3 images with no `alt`, one with `alt=""` and `role="presentation"`, and one with `alt="Kettle"`, then the panel lists exactly the 3.
+- [ ] Given a save of a post, then the save made 0 queries of ours (§10), and the front end of that post has no script or style of ours.
+- [ ] Given a request to `GET /editor/<id>` for a post the user cannot edit, then 403 `perfa11y_cannot_edit`; for an id that is no post, 404 `perfa11y_no_post`.
+
+**F10 More pages in the page list: archives.** *(v0.2.)* Code: `Archives`, with `Inventory` (F1) calling it as its third phase. v0.1's rows are unchanged. Two more kinds of address join the page list:
+- **Term archives** (`object_type` `term`): for every taxonomy for which `is_taxonomy_viewable()` is true (filter `perfa11y_taxonomies`), the first page of the archive of each term that has at least one published post of one of F1's post types. `object_subtype` is the taxonomy, `object_id` the term id, the address is `get_term_link()`.
+- **Post type archives** (`object_type` `archive`): for every post type of F1's list for which `has_archive` is set, the first page of its archive (`get_post_type_archive_link()`). `object_subtype` is the post type, `object_id` 0.
+
+Where they go. Archives come after the posts: the cap (`perfa11y_max_pages`) keeps the home row and the posts first, as in F1, and archives fill what is left, so an archive never pushes a post out of the list. Among archives the rank is the same as F1's (`modified`, newest first, then `object_id`, highest first), where `modified` is the newest `post_modified_gmt` among the term's or post type's published posts (`1970-01-01 00:00:00` when none). The dates of a batch are read with one query. `perfa11y_skip_url` applies to each address. An address of a term archive that has no `get_term_link()` (an error object) is skipped. The status header's cap line counts them: `public_total` includes every archive that qualifies, taken before `perfa11y_skip_url`.
+
+The inventory. After the last batch of posts (F1 step 2) the inventory goes through term archives and then post type archives, 500 rows a batch, 20 seconds at most, one `POST /scan/step` per batch, exactly as F1 step 2. Step 3 (deleting rows not seen, setting `queued`) happens after the last archive batch instead of after the last post batch. For "Scan changed pages" an archive is queued when its `modified` is later than `scanned`, or its status is not `ok`: so publishing a post queues the archives of its terms, and the next scan visits them.
+
+The Pages tab's type filter gets the values "Term archive" and "Post type archive". The Page view and the CLI name them. `wp performant-a11y pages` gives `type` as the taxonomy, or the post type, or `archive:<post type>`; the `type` of a term row is its taxonomy name.
+
+The scan of such a row is F2 unchanged: the request's path and query string are compared with the row's address, and a redirect gives the `redirect` outcome.
+
+Empty state: a site with no taxonomies or terms with posts has no extra rows, and nothing changes. Error state: the same `scan_status` lines as F3. Permission: as the rest of the screen.
+
+Out of scope: date, author and search archives; second pages of an archive; feeds.
+- [ ] Given a site with 2 categories that hold posts, 1 empty category, 1 tag that holds a post, and a post type with `has_archive`, when the inventory finishes, then the table has the v0.1 rows plus 3 `term` rows, 1 `archive` row and no row for the empty category.
+- [ ] Given 25 published posts and 4 archives, and `perfa11y_max_pages` filtered to 20, then 20 rows exist: the home row and 19 posts, no archive, and the header reads "20 of 30 pages are in the list".
+- [ ] Given 3 posts and 500 term archives, then the inventory takes 1 batch of posts and 1 of archives, and the archive batch makes 8 queries of ours or fewer.
+- [ ] Given a finished scan in which every page was `ok`, when a post in one category is updated, then "Scan changed pages" queues that post, the home page and that category's archive, and no other archive.
+- [ ] Given `perfa11y_skip_url` returns true for one term address, then it has no row.
+- [ ] Given a scan of the lab with a term archive added to it, then the archive is scanned like any page, its row ends `ok`, and every browser request went to the site's own host.
+- [ ] Given a term deleted, then at the next inventory its row and findings are gone.
+
+**F11 Scanning at a phone's width.** *(v0.2.)* Code: `Scan\State` (the scan's `width`), `Scan\Results` (the page's `scan_width`), `assets/admin-scan.js` (the frame), the Buttons row of `Admin\Screen`. Beside Scan site, Scan changed pages and "Scan this page" the screen offers one choice: "Width: Desktop (1,280 px) / Phone (390 px)", Desktop by default. The choice goes with the call (`width` in `POST /scan` and `POST /scan/page`); the scan's state keeps the width of the scan, and the browser sizes the scan frame to it (1,280 by 800, or 390 by 844 CSS pixels; still off-screen, still not `display: none`, still one frame at a time). Everything else in F2 and F3 is unchanged: one pass per page, the same options, and the same findings. The page's result replaces its earlier findings as in F3, so a page holds the findings of its last scan, at whatever width that was; its row records the width in `scan_width`.
+
+"Scan changed pages" is told by the width too: with the chosen width, a row is queued when its status is not `ok`, or its `modified` is later than `scanned`, or its `scan_width` is not the chosen width. So after a phone-width scan, "Scan changed pages" at Desktop re-queues every page. The green line of the status header reads, from v0.2, "Last scan <date>, at <width> pixels wide: …" with the rest as in F7. The Page view says "Scanned at <width> pixels wide." and the Pages tab has a "Width" filter. `wp performant-a11y pages` gets the column `width` (last in the list) and `status` prints the last scan's width.
+
+Empty state: before any scan the choice is shown and nothing else changes. Error state: a `width` that is not 1280 or 390 answers 400 `perfa11y_bad_width` and nothing starts. Permission: as the screen. The runner is unchanged; the page's own CSS decides what a narrow frame looks like.
+
+Out of scope: any other width; two passes in one scan; reading a page's CSS to guess breakpoints.
+- [ ] Given the lab page `lab-narrow` (a paragraph whose colour is black on white, and `#999999` on white under a `max-width: 600px` rule), then a Desktop scan gives `ok` with no `color-contrast` finding, and a Phone scan gives `color-contrast` with 1 element, and the row's `scan_width` is 1280 and 390 respectively.
+- [ ] Given a Phone scan, then every frame was 390 pixels wide and never two existed at once, and the status line reads "at 390 pixels wide".
+- [ ] Given a finished Phone scan of the lab, when "Scan changed pages" runs at Desktop, then every row is queued; at Phone, none is.
+- [ ] Given `POST /scan` with `width` 500, then 400 `perfa11y_bad_width` and the state is unchanged; with no `width`, the scan runs at 1,280.
+- [ ] Given a single-page scan at Phone, then that row has `scan_width` 390 and the others keep theirs.
+- [ ] Given a site upgraded from v0.1, then every existing row has `scan_width` 1280 and no result is lost (§14).
+
+**F12 Media library: an Alt text column and search.** *(v0.2.)* Code: `Admin\MediaColumns`. On the media library's list view (`upload.php`, list mode), for a user with `upload_files` and the screen's capability:
+- **Column "Alt text"**: for each image, its alt text (the post meta `_wp_attachment_image_alt`, escaped, cut to 80 characters with an ellipsis), or the word "Missing" when it is empty after trimming, or "Decorative" when the image is marked (F5). For a row that is not an image the cell is a dash. The cell is text only: it carries no colour as its only meaning, and no link or button. It is read-only: editing stays on the Alt text tab, and the column links there for a missing one ("Add on the Alt text tab").
+- **Search**: a search typed in the list view's box also matches images whose alt text contains the term, in addition to what WordPress already matches. It touches only the main query of that screen when a search is set; it adds one join on the post meta table and nothing else.
+
+The column is added only on that screen and the search hook is registered only there. Nothing is added to the grid view or the media modal. Empty state: no image has alt text: every image reads "Missing". Error and permission: a user without the capability sees WordPress's own list and nothing of ours.
+
+Out of scope: editing in the column; sorting by alt text; the grid view; the media modal.
+- [ ] Given 3 images (alt "Red kettle", none, and marked decorative) and a PDF, then the column reads "Red kettle", "Missing", "Decorative" and a dash.
+- [ ] Given a library alt text of `5" <b>pipe</b>`, then the cell shows it as text and the page stays well formed.
+- [ ] Given the search "kettle", then the list holds the image whose alt text is "Red kettle" and any image whose title WordPress would match, and not the others; given no search, the list's query is unchanged.
+- [ ] Given a user without the capability, then the column is absent and the search matches what WordPress matches.
+- [ ] Given the list view with 20 images, then the column adds no query of ours.
+
 ## 9. Design
 
 - **Components** (17, one job each; CORE excluded): `Pages` (the rows, the rank, the cap), `Inventory` (the batches that reconcile the page list), `Scan\State` (the scan's state, the lock and the heartbeat), `Scan\Token` (issue and verify), `Scan\Request` (a scan request on the front end: logged out, headers, what is printed), `Scan\Results` (check and store one page's outcome), `Findings` (the rows, ignoring, the recount), `Rules` (the rule map, our copy, WCAG numbers, guide links), `AltText\Query` (the list and its counts), `AltText\Editor` (save, undo, decorative), `Fixes\Registry` (which fixes exist and are on, their hooks), `Fixes\AltFromLibrary` (the filter and the preview), `Admin\Screen` (the four tabs, the page view and their actions; the Pages tab's list table is in `src/Admin/PagesTable.php`, the Pages tab's filter form in `src/Admin/PagesFilter.php`, the Issues tab in `src/Admin/IssuesTab.php`, the Alt text tab's list table in `src/Admin/AltTextTab.php`, the Fixes tab in `src/Admin/FixesTab.php`, the foot (Keep data, Copy diagnostics) in `src/Admin/Foot.php`, the page view in `src/Admin/PageView.php`; the F3 status labels, reasons and fixes in `src/Admin/PageStatus.php`), `Rest` (the routes; the scan routes in `src/Rest/ScanRoutes.php`, the alt-text routes in `src/Rest/AltRoutes.php`, the fix routes in `src/Rest/FixRoutes.php`), `Status` (the status header, the limits sentence, the shared `numbers()`; Site Health info and the diagnostics block's content are in `src/Status/Diagnostics.php`), `Cli` (the commands; the page and finding rows in `src/Cli/Rows.php`; the network cleanup walk in `src/Cli/Cleanup.php`), `Lifecycle` (activation, migrations, per-site tables, uninstall, the privacy-policy text).
@@ -450,6 +582,34 @@ There are no transients and no scheduled events.
 | `src/Cli/Cleanup.php` | F7, §14 | shell user |
 | `src/Lifecycle.php` | §14 | administrator, network administrator |
 
+### v0.2 design additions
+
+- **New components** (6; CORE excluded): `Editor\Panel` (the block editor's sidebar panel and the classic editor's box, F9), `Editor\PostReport` (the page's stored findings and the post's images without alt text, F9), `Fixes\ContentFixes` (no `target`, no redundant `title`, no positive `tabindex`, all on `the_content`, F8), `Fixes\Labels` (the search field and the comment fields, F8), `Fixes\ReadMore` (the post title in "read more" links, F8) and `Archives` (the term and post-type archive rows and their inventory batches, F10). The Alt text column and the search of F12 are in `src/Admin/MediaColumns.php`, part of `Admin\Screen`'s family (it adds no tab). The preview of the six fixes is in `src/Fixes/Preview.php`, used by the three fix classes. Routes for F9 are in `src/Rest/EditorRoutes.php`. Components after v0.2: 23.
+- **Existing components that change:** `Inventory` (a third phase of batches, after the posts, calls `Archives`), `Scan\State` (the scan's `width`), `Scan\Results` (stores the page's `scan_width`), `Pages` (the two new `object_type` values and the cap order), `Fixes\Registry` (six more slugs), `Admin\FixesTab` (six more fixes, each with its own Preview), `Admin\PageView`, `Admin\PagesTable` (the width and the archive types), `Status` (the width in the green line), `Cli\Rows` (the `type` and `width` columns), `assets/admin-scan.js` (the frame's width) and `Lifecycle` (the migration).
+- **Scripts:** `assets/editor.js`, built with `@wordpress/scripts` (already the plugin's one build step, AGENTS.md), loaded on the post edit screens only and only for a user who has the screen's capability; `assets/editor-classic.js` for the classic box (plain JavaScript, no build step). Neither is loaded on any front-end page.
+- **Table `{prefix}perfa11y_pages`, v0.2:** `object_type` also holds `term` (a term archive; `object_subtype` is the taxonomy, `object_id` the term id) and `archive` (a post type's archive; `object_subtype` is the post type, `object_id` 0), both within the column's 8 characters. One column is added: `scan_width` SMALLINT UNSIGNED, default 1280, the frame width of the page's last scan. No index. The findings table does not change.
+- **Settings and stored data, v0.2.** Nothing new is stored: the six fixes use the option `perfa11y_fixes` (a longer list of slugs). Uninstall and "Keep data" cover the new column and rows as they cover the table.
+- **REST, v0.2** (same capability, nonce and error shape as v0.1; while `perfa11y_cleaned` is set they answer 409 `perfa11y_cleaned`):
+
+| Method and path | Does | Refuses with |
+| --- | --- | --- |
+| `POST /scan` (`scope`, and now `width`: 1280 or 390, 1280 if absent) | as v0.1, and the scan's frame width is `width` | 400 for another width |
+| `POST /scan/page` (`id`, and now `width`) | as v0.1, with that frame width | 400 for another width |
+| `GET /fixes/<slug>/preview` for `no-target`, `no-redundant-title`, `no-positive-tabindex`, `search-label`, `comment-labels`, `read-more-title` | the preview of that fix (F8): `posts` read, `changes` counted, the first 50 `examples` | 404 `perfa11y_unknown_fix` |
+| `GET /editor/<post id>` | the post's page row, its findings that are not ignored (rule, impact, elements) and the post's images without alt text (up to 50) | 403 `perfa11y_cannot_edit` (no `edit_post` for it); 404 `perfa11y_no_post` |
+
+  `POST /fixes` accepts the six slugs as well. The scan routes of F9 are the existing `POST /scan/page` and `POST /scan/result`.
+- **Hooks for developers, v0.2.** Filter `perfa11y_taxonomies` (the list of taxonomies whose term archives are listed; default: every taxonomy for which `is_taxonomy_viewable()` is true). `perfa11y_post_types` also decides which post types' archives are listed. `perfa11y_skip_url` applies to every new row.
+- **Component → flows map, v0.2.**
+
+| Component (path) | Flows (§8) | Roles |
+| --- | --- | --- |
+| `src/Editor/Panel.php`, `src/Editor/PostReport.php`, `src/Rest/EditorRoutes.php`, `assets/editor.js`, `assets/editor-classic.js` | F9 | administrator, an editor without the screen's capability (sees nothing) |
+| `src/Fixes/ContentFixes.php`, `src/Fixes/Labels.php`, `src/Fixes/ReadMore.php`, `src/Fixes/Preview.php` | F8 | administrator, logged-out visitor (the page's HTML) |
+| `src/Archives.php` | F10, F1 | administrator |
+| `src/Admin/MediaColumns.php` | F12 | administrator |
+| the existing scan components | F11 | administrator |
+
 ## 10. Performance budget
 
 | Context | Budget | How measured |
@@ -471,6 +631,20 @@ There are no transients and no scheduled events.
 | Autoloaded options | the two autoloaded values together under 100 bytes | autoload test (STANDARDS §4.3) |
 
 **How queries are counted.** For page loads (the two front-end rows, the scan request and saving a post) the figure is the difference in the request's total number of queries, plugin active against inactive (QUALITY.md §5): every query counts, whoever sent it. For our REST calls and our screen there is no inactive request to compare with, so "queries of ours" are the queries our classes send through `$wpdb` or a `WP_Query` they start, plus reads and writes of our options and post meta that reach the database; queries WordPress core runs inside its own functions on our behalf (building permalinks, loading the posts and thumbnails a list shows) are left out.
+
+**v0.2 budget lines.**
+
+| Context | Budget | How measured |
+| --- | --- | --- |
+| Front-end page with one of the six fixes of F8 on | +0 queries of ours; no script, style or element of ours; only the attributes the fix names differ | a test per fix on a fixture page |
+| Front-end page with every v0.2 fix on, and one with all of them off | with all off, the v0.1 rows apply unchanged: +0 queries, nothing of ours in the page | the org pain suite's front-end check, run on the v0.2 build |
+| Saving a post, with F9's panel installed | 0 queries of ours; nothing is hooked on save | a test on the save request |
+| Post edit screen, F9 | `GET /editor/<id>`: 4 queries of ours or fewer; `editor.js` 4 KB or less gzipped, loaded on post edit screens only | REST test; the build's size check |
+| Inventory batch of archives (`POST /scan/step`) | 500 terms or archives or 20 seconds; 8 queries of ours or fewer, the newest-post dates for the batch read in one query | REST test on the product fixture with 2,000 terms |
+| Handing out a page, a result, the Issues and Pages tabs at 2,000 pages including archives | the v0.1 rows, unchanged | the same fixtures |
+| Preview of a fix of F8 | 100 posts read; 6 queries of ours or fewer | REST test |
+| Media library list view, 20 per page, with the Alt text column | +0 queries of ours (core reads each image's meta for the list); a search adds 1 join | a test on the list request |
+| Idle | nothing, as in v0.1: no scheduled event, no job, no request | the org pain suite |
 
 ## 11. Compatibility
 
@@ -523,6 +697,22 @@ Edge cases to test, each with its expected result: a site in a subdirectory (sca
 
 **Release gate, manual checks.** The dev stack serves one scheme, so the front end on `http` under an `https` admin is checked by hand before each release, not faked: open the admin over `https`, serve the front end over `http`, press Scan site, and expect every page `timeout` and the amber "no answer" header. The browser cases of the list above (two holder tabs, a page that posts to the parent, a page with 50,000 elements) are Playwright cases in `tests/e2e/scan.spec.ts`.
 
+**v0.2 tests.** Everything here is **v0.2**; the lab gains one page, `lab-narrow` (F11: black on white, and `#999999` on white under `@media (max-width: 600px)`; expected: `ok` with no finding at 1,280 pixels, and `color-contrast` with 1 element at 390). The small fixture also gets a category, a tag, an empty category and a post type with an archive (F10).
+
+| Pain # / flow # | Test (type, file) | Passes when |
+| --- | --- | --- |
+| Must never 1, 3 (v0.2) | Playwright `frontend.spec` and `fixes.spec`, run with all six new fixes on; PHPUnit `Fixes/ContentFixesTest`, `Fixes/LabelsTest`, `Fixes/ReadMoreTest` | visitors' pages contain no script, style or element of ours; only the named attributes differ; `post_content` is unchanged; switching off restores the HTML |
+| F8 | PHPUnit `Fixes/ContentFixesTest`, `Fixes/LabelsTest`, `Fixes/ReadMoreTest`, `Fixes/PreviewTest`; Playwright `fixes.spec` | each condition of the F8 table, one test each; escaping; the previews' counts; no control switches a fix on before its preview |
+| F9 | PHPUnit `Editor/PostReportTest`, `RestTest`; Playwright `editor.spec` (block editor and classic) | the F9 criteria; the panel is absent for a user without the capability; the save made 0 queries of ours |
+| F10 | PHPUnit `ArchivesTest`, `InventoryTest`; Playwright `scan.spec` | the F10 criteria: what is listed, the cap order, the batches, the changed set |
+| F11 | PHPUnit `Scan/StateTest`, `Scan/ResultsTest`, `UpgradeTest`; Playwright `scan.spec` with `lab-narrow` | the F11 criteria: the frame's width, the stored `scan_width`, the changed set, the 400 for another width, the upgrade from v0.1 |
+| F12 | PHPUnit `Admin/MediaColumnsTest`; Playwright `media.spec` | the F12 criteria |
+| P6, Must never 2 (v0.2) | PHPUnit `StringsTest`, run on the v0.2 strings | no new string and no readme line contains the forbidden words; the editor panel shows no score, percentage or badge |
+| Must never 6, §10 (v0.2) | product fixture, nightly | batches with archives, the preview of each fix and the editor route stay inside the v0.2 budget lines |
+| §14 (v0.2) | upgrade suite (CORE C12), multisite group | v0.1 data survives the upgrade; the new column exists on every site of a network after its first visit; uninstall leaves nothing |
+
+Edge cases to test (v0.2): a term whose link is an error; a taxonomy filtered out by `perfa11y_taxonomies` after its rows exist (the rows go at the next inventory); a post in two categories (both archives are queued when it changes); a `target` attribute in capitals or with other values than `_blank`; a `title` with entities (compared after decoding); a content link with no text; a comment form with no `author` field (logged-in user); a search form printed twice; a post with a `<!--more-->` tag and a title of only spaces (the `aria-label` is not added); the editor panel on a post type that is not in F1's list (absent); a page scanned at a phone's width and then at Desktop (the findings are replaced and `scan_width` changes).
+
 ## 13. Privacy, security and outside connections
 
 - **External requests: none.** The server makes no HTTP request, to another host or to itself. During a scan the owner's browser requests the site's own pages; that is the owner browsing their own site. The readme's "External services" section says the plugin uses none. Two kinds of link appear on our screen for the owner to click: "Learn more" (a guide on performantweb.com) and "axe-core's explanation" (dequeuniversity.com); nothing is requested until a link is clicked.
@@ -543,12 +733,18 @@ Edge cases to test, each with its expected result: a site in a subdirectory (sca
 - **Uninstall:** drops both tables and the event log, and deletes every option and every `_perfa11y_decorative` mark. With "Keep data" ticked, the tables, the log, the decorative marks, the ignored rules and the fixes option stay; the scan's state is deleted regardless. Alt text the owner saved is never removed: it lives in WordPress's own field and is the site's content.
 - **Multisite:** as §11. Uninstall walks the network's sites 100 at a time in the request WordPress gives it. For a network too large to finish that way, the readme says to run `wp performant-a11y cleanup --network` first: it does for each site what uninstall does (honouring that site's "Keep data"), then sets the network option `perfa11y_cleaned`. While that option is set, no table is created on any site and uninstall skips the walk; uninstall deletes the option, and activating the plugin again clears it.
 
+- **Upgrade to v0.2 (v0.2).** The one migration adds the column `scan_width` (SMALLINT UNSIGNED, default 1280) to `{prefix}perfa11y_pages` through the table's own creation statement (CORE C12), keyed on `perfa11y_db_version`, idempotent, and run on the first visit to our screen or the first WP-CLI command on each site, as for new tables (§11); a front-end page load never runs it. No row is moved or removed: every row has 1280, which is the width v0.1 scanned at. Deactivating and uninstalling are as in v0.1, and the new rows and column go with the table.
+
 ## 15. Open questions
 
 1. **The gzipped size of `axe.min.js` 4.14.1 and the exact number of rules under F2's tags.** Answered: 182,614 bytes gzipped at level 9 (§10), and 100 rules in `data/rules.json`.
 2. **What it takes for script-delaying and script-combining plugins to leave the two scan-request tags alone** (an attribute on the tag, a constant, or nothing) was not read from those plugins' documentation. *The developer finds out against the conflict set in milestone 4. Until then such a setup gives `timeout` with its fix, which is correct behaviour, so no flow waits on this.* *Still open: `tests/e2e/conflicts.spec.ts` now runs LiteSpeed Cache (page caching on) and Elementor, but it skips where they are not installed, and the build sandbox could not download them, so it has not been run. The answer for the script-delaying plugins is still to be read from a run.*
 3. **(Answered in milestone 1: `runner.spec` confirms `target-size` runs under these options and `lab-review` gives one `review` finding on 4.14.1.) That `rules: { 'target-size': { enabled: true } }` together with `runOnly` tags runs `target-size`, and that text over a background image is reported as incomplete,** are taken from axe-core's documentation as read, not from a run. *The developer confirms both in the lab in milestone 1; if the second differs, `lab-review` uses another case that the pinned release reports as incomplete.*
 4. **(Answered in milestone 3: one image costs 0 queries of ours, and three images cost 0.)** That WordPress core has always loaded an image's meta before `wp_content_img_tag` runs (core primes the cache only when a post has more than one library image, and otherwise loads the meta while adding `srcset`). Measured by `AltFromLibraryTest::test_one_image_costs_nothing_of_ours` (asserts exactly 0) and `test_three_images_cost_nothing_of_ours` (asserts 0). §10's first fix row is unchanged.
+
+5. **(v0.2) Whether the media library's search can also match alt text in the grid view and the media modal,** whose search runs through WordPress's AJAX query for attachments, not the list view's main query. v0.2 covers the list view only (F12). *The developer reads core's filter for that query and, if it takes the same join, asks for a follow-up issue; nothing in v0.2 waits on it.*
+6. **(v0.2) The block editor's `PluginDocumentSettingPanel` on WordPress 6.8, and the build of `assets/editor.js` with `@wordpress/scripts`,** are taken from the developer documentation as read, not from a run. *The developer confirms the panel in milestone 7 with `editor.spec`; if the panel's package or name differs on the oldest supported WordPress, F9 uses the nearest equivalent sidebar component.*
+7. **(v0.2) That axe-core 4.14.1 reports `color-contrast` for `lab-narrow` at 390 pixels and not at 1,280 under F2's options** is taken from how the rule works, not from a run. *The developer confirms it in milestone 5; if it differs, `lab-narrow` uses another case that the pinned release reports only at 390 pixels.*
 
 ## 16. Sources
 
