@@ -5,7 +5,7 @@ import { accessibilityLab, labPages, labPostCount } from './utils/lab';
 
 // The accessibility lab (SPEC §12): the pages every runner and scan test runs against. Plain HTTP
 // requests as a logged-out visitor, no screen.
-const SLUGS = [ 'lab-clean', 'lab-six', 'lab-review', 'lab-many', 'lab-nofooter', 'lab-500', 'lab-redirect', 'lab-throw' ];
+const SLUGS = [ 'lab-clean', 'lab-six', 'lab-review', 'lab-many', 'lab-nofooter', 'lab-500', 'lab-redirect', 'lab-throw', 'lab-narrow' ];
 const FOOTER = '<!-- a11y-lab footer -->';
 
 /** Every absolute or protocol-relative `src` and `href` in a document. */
@@ -34,7 +34,7 @@ test.describe( 'accessibility lab', () => {
 		accessibilityLab( 'off' );
 	} );
 
-	test( 'serves the eight pages as SPEC §12 describes, from the site’s own host only', async () => {
+	test( 'serves the nine pages as SPEC §12 describes, from the site’s own host only', async () => {
 		const pages = labPages();
 		expect( Object.keys( pages ).sort() ).toEqual( [ ...SLUGS ].sort() );
 		const homeHost = new URL( home ).host;

@@ -745,7 +745,7 @@ Edge cases to test (v0.2): a term whose link is an error; a taxonomy filtered ou
 
 5. **(v0.2) Whether the media library's search can also match alt text in the grid view and the media modal,** whose search runs through WordPress's AJAX query for attachments, not the list view's main query. v0.2 covers the list view only (F12). *The developer reads core's filter for that query and, if it takes the same join, asks for a follow-up issue; nothing in v0.2 waits on it.*
 6. **(v0.2) The block editor's `PluginDocumentSettingPanel` on WordPress 6.8, and the build of `assets/editor.js` with `@wordpress/scripts`,** are taken from the developer documentation as read, not from a run. *The developer confirms the panel in milestone 7 with `editor.spec`; if the panel's package or name differs on the oldest supported WordPress, F9 uses the nearest equivalent sidebar component.*
-7. **(v0.2) That axe-core 4.14.1 reports `color-contrast` for `lab-narrow` at 390 pixels and not at 1,280 under F2's options** is taken from how the rule works, not from a run. *The developer confirms it in milestone 5; if it differs, `lab-narrow` uses another case that the pinned release reports only at 390 pixels.*
+7. **(v0.2) That axe-core 4.14.1 reports `color-contrast` for `lab-narrow` at 390 pixels and not at 1,280 under F2's options** was confirmed in milestone 5 by `scan.spec.ts`: `lab-narrow` gives no `color-contrast` at 1,280 and one at 390.
 
 ## 16. Sources
 

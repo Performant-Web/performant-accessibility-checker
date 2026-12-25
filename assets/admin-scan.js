@@ -57,13 +57,16 @@
 
 	// One frame, off-screen, removed when its page has answered or the timer has run out.
 	function runFrame( page ) {
+		const phone = page.width === 390;
 		return new Promise( ( resolve ) => {
 			const frame = document.createElement( 'iframe' );
 			frame.title = 'Scan frame';
 			frame.setAttribute( 'aria-hidden', 'true' );
 			frame.tabIndex = -1;
 			frame.style.cssText =
-				'position:absolute;left:-10000px;top:0;width:1280px;height:800px;border:0';
+				'position:absolute;left:-10000px;top:0;width:' +
+				( phone ? '390px;height:844px' : '1280px;height:800px' ) +
+				';border:0';
 			const done = ( message ) => {
 				clearTimeout( timer );
 				window.removeEventListener( 'message', onMessage );
@@ -99,7 +102,10 @@
 		if ( cancelled || ! message ) {
 			return 'stop';
 		}
-		const body = Object.assign( {}, message, { id: page.id } );
+		const body = Object.assign( {}, message, {
+			id: page.id,
+			width: page.width,
+		} );
 		try {
 			await call( '/scan/result', body );
 			return 'ok';
@@ -210,10 +216,17 @@
 		loop();
 	}
 
+	// F11: the width chosen on the screen; 1280 when the control is absent.
+	const chosenWidth = () => {
+		const radio = document.querySelector(
+			'[data-perfa11y="scan-width"]:checked'
+		);
+		return radio ? parseInt( radio.value, 10 ) : 1280;
+	};
 	const begin = ( scope ) => {
 		lock( true );
 		say( progress, '' );
-		return launch( '/scan', { scope } );
+		return launch( '/scan', { scope, width: chosenWidth() } );
 	};
 	const resume = () => launch( '/scan/resume' );
 
@@ -233,7 +246,10 @@
 	async function scanOne( id, link ) {
 		link.setAttribute( 'aria-disabled', 'true' );
 		try {
-			const page = await call( '/scan/page', { id } );
+			const page = await call( '/scan/page', {
+				id,
+				width: chosenWidth(),
+			} );
 			const outcome = await scanPage( page );
 			if ( outcome === 'ok' ) {
 				window.location.reload();

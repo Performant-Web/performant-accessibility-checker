@@ -156,7 +156,28 @@ final class Screen {
 			echo '<button type="button" class="button" data-perfa11y="cancel"' . ( $running ? '' : ' hidden' ) . '>' . esc_html__( 'Cancel', 'performant-accessibility-checker' ) . '</button> ';
 			echo '<button type="button" class="button" data-perfa11y="resume" hidden>' . esc_html__( 'Resume', 'performant-accessibility-checker' ) . '</button>';
 		}
-		echo '</p><p class="perfa11y-notice" data-perfa11y="notice" role="alert"></p>';
+		echo '</p>';
+		self::width_choice( $state, $running );
+		echo '<p class="perfa11y-notice" data-perfa11y="notice" role="alert"></p>';
+	}
+
+	/**
+	 * The width choice (SPEC F11): the running scan's width, else the last scan's, else Desktop.
+	 *
+	 * @param array<string,mixed> $state   The state.
+	 * @param bool                $running Whether a scan is running.
+	 */
+	private static function width_choice( array $state, bool $running ): void {
+		$width   = State::width( $running ? $state : (array) ( $state['last'] ?? array() ) );
+		$choices = array(
+			1280 => __( 'Desktop (1,280 px)', 'performant-accessibility-checker' ),
+			390  => __( 'Phone (390 px)', 'performant-accessibility-checker' ),
+		);
+		echo '<fieldset class="perfa11y-width"><legend>' . esc_html__( 'Width', 'performant-accessibility-checker' ) . '</legend>';
+		foreach ( $choices as $value => $label ) {
+			echo '<label><input type="radio" name="perfa11y-width" data-perfa11y="scan-width" value="' . (int) $value . '"' . checked( $width, $value, false ) . disabled( $running, true, false ) . '> ' . esc_html( $label ) . '</label> ';
+		}
+		echo '</fieldset>';
 	}
 
 	/**

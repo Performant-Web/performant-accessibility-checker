@@ -70,10 +70,10 @@ test.describe( 'F3 the scan in the browser', () => {
 
 		await page.waitForLoadState( 'load' );
 		await expect( page.locator( '.perfa11y-actions' ) ).toBeVisible();
-		await expect( page.locator( '.notice-success' ) ).toContainText( '4 pages scanned' );
+		await expect( page.locator( '.notice-success' ) ).toContainText( '5 pages scanned' );
 		await expect( page.locator( '.notice-success' ) ).toContainText( '4 pages could not be scanned' );
 		const frames = await page.evaluate( () => JSON.parse( sessionStorage.getItem( 'perfa11yFrames' ) || '{}' ) );
-		expect( frames ).toEqual( { created: 8, max: 1 } );
+		expect( frames ).toEqual( { created: 9, max: 1 } );
 		const own = new URL( page.url() ).host;
 		// The admin bar's avatar (gravatar) is WordPress core's, not ours.
 		expect( [ ...hosts ].filter( ( h ) => h !== own && h !== 'secure.gravatar.com' ) ).toEqual( [] );
@@ -108,6 +108,53 @@ test.describe( 'F3 the scan in the browser', () => {
 		await row.getByRole( 'link', { name: 'Scan this page' } ).click();
 		await expect.poll( () => rows()[ 'lab-six' ]?.scan_status, { timeout: 60_000 } ).toBe( 'ok' );
 		expect( wpCli( 'option get perfa11y_state' ) ).toBe( before );
+	} );
+
+	test( 'F11 Scan this page on lab-narrow: color-contrast only at Phone, in a 390 px frame', async ( { admin, page } ) => {
+		await page.addInitScript( () => {
+			const saved = JSON.parse( sessionStorage.getItem( 'perfa11yWidths' ) || '{"widths":[],"max":0}' );
+			const seen = new Set< Node >();
+			new MutationObserver( () => {
+				document.querySelectorAll( 'iframe' ).forEach( ( f ) => {
+					if ( ! seen.has( f ) ) {
+						seen.add( f );
+						saved.widths.push( parseInt( f.style.width, 10 ) );
+					}
+				} );
+				saved.max = Math.max( saved.max, document.querySelectorAll( 'iframe' ).length );
+				sessionStorage.setItem( 'perfa11yWidths', JSON.stringify( saved ) );
+			} ).observe( document, { childList: true, subtree: true } );
+		} );
+		const scanNarrow = async ( label: string ) => {
+			await admin.visitAdminPage( 'tools.php', SCREEN + '&tab=pages' );
+			wpCli( 'eval \'global $wpdb; $u = home_url( "/lab-narrow/" ); $wpdb->replace( $wpdb->prefix . "perfa11y_pages", array( "url_hash" => \\Performant\\AccessibilityChecker\\Pages::hash( $u ), "url" => $u ) );\'' );
+			await page.reload();
+			if ( label ) {
+				await page.getByLabel( label ).check();
+			}
+			const row = page.locator( '.wp-list-table tbody tr' ).filter( { hasText: 'lab-narrow' } );
+			await row.hover();
+			await page.evaluate( () => ( ( window as any ).beforeReload = true ) );
+			await row.getByRole( 'link', { name: 'Scan this page' } ).click();
+		};
+		const reloaded = () => expect.poll( () => page.evaluate( () => ( window as any ).beforeReload ?? false ).catch( () => false ), { timeout: 60_000 } ).toBe( false );
+		const stored = () => JSON.parse( wpCli( 'eval \'global $wpdb; echo wp_json_encode( $wpdb->get_results( "SELECT p.scan_status, p.scan_width, ( SELECT COUNT(*) FROM " . $wpdb->prefix . "perfa11y_findings f WHERE f.page_id = p.id AND f.rule = \\"color-contrast\\" ) AS contrast FROM " . $wpdb->prefix . "perfa11y_pages p WHERE p.url LIKE \\"%lab-narrow%\\"", ARRAY_A ) );\'' ) )[ 0 ];
+
+		await scanNarrow( '' );
+		await expect.poll( () => stored()?.scan_status, { timeout: 60_000 } ).toBe( 'ok' );
+		expect( Number( stored().scan_width ) ).toBe( 1280 );
+		expect( Number( stored().contrast ) ).toBe( 0 );
+
+		await reloaded();
+		await page.waitForLoadState( 'load' );
+		await scanNarrow( 'Phone (390 px)' );
+		await expect.poll( () => Number( stored()?.scan_width ), { timeout: 60_000 } ).toBe( 390 );
+		expect( Number( stored().contrast ) ).toBe( 1 );
+		await reloaded();
+		await page.waitForLoadState( 'load' );
+		const frames = await page.evaluate( () => JSON.parse( sessionStorage.getItem( 'perfa11yWidths' ) || '{}' ) );
+		expect( frames.widths.slice( -1 ) ).toEqual( [ 390 ] );
+		expect( frames.max ).toBe( 1 );
 	} );
 } );
 
