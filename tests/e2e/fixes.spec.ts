@@ -4,6 +4,7 @@ import { wpCli } from './utils/debug-log';
 // F6: no control switches a fix on before its preview; switching off restores the HTML.
 const TAB = 'page=performant-accessibility-checker&tab=fixes';
 const MAKE = 'eval \'$a = wp_insert_attachment( array( "post_title" => "kettle", "post_mime_type" => "image/jpeg", "post_status" => "inherit", "guid" => home_url( "/kettle.jpg" ) ), "kettle.jpg" ); update_post_meta( $a, "_wp_attachment_image_alt", "Red kettle" ); $p = wp_insert_post( array( "post_title" => "Kettle post", "post_status" => "publish", "post_content" => "<img class=\\"wp-image-$a\\" src=\\"http://x.test/k.jpg\\" alt=\\"\\">" ) ); update_option( "perfa11y_e2e_fix", array( $a, $p ) ); echo $p;\'';
+// Deleting perfa11y_fixes turns every fix off; each describe's afterAll runs CLEAN, so no later spec sees a fix on.
 const CLEAN = 'eval \'$i = get_option( "perfa11y_e2e_fix" ); if ( $i ) { wp_delete_post( $i[1], true ); wp_delete_attachment( $i[0], true ); } delete_option( "perfa11y_e2e_fix" ); delete_option( "perfa11y_fixes" );\'';
 
 test.describe( 'F6 the Fixes tab', () => {
