@@ -90,6 +90,7 @@ Press Copy diagnostics at the foot of Tools → Accessibility Checker and paste 
 
 = 0.1.0 =
 * The block editor has an "Accessibility Checker" panel in the document sidebar with the same content, loaded when you first open it and refreshed after each save.
+* The media library's list view has an "Alt text" column (the alt text, Missing with a link to the Alt text tab, Decorative, or a dash for files that are not images), and its search also matches alt text.
 * The classic editor shows an "Accessibility Checker" box under the content: the page's last scan, "Scan this page", and the images in the post without alt text.
 * Three more fixes, each off until switched on and changing only the HTML sent: no `target` on content links, no `title` that repeats a link's text or an image's alt, no positive `tabindex` in content. Each has a preview of the first 50 tags it would change on the 100 most recently changed posts (the Fixes tab's cards for them come next).
 * WP-CLI: `wp performant-a11y cleanup --network` removes the plugin's data from every site of a network before you delete the plugin.
