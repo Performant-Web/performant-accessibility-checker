@@ -7,6 +7,13 @@ import { accessibilityLab } from './utils/lab';
 const MU = 'wp-content/mu-plugins/perfa11y-classic-editor.php';
 const RESET = 'eval \'global $wpdb; $wpdb->query( "DELETE FROM {$wpdb->prefix}perfa11y_pages" ); $wpdb->query( "DELETE FROM {$wpdb->prefix}perfa11y_findings" ); delete_option( "perfa11y_state" );\'';
 
+// The Pages tab reloads itself when the scan ends, which can interrupt the next navigation: try again until it lands.
+async function gotoEditor( page: Page, id: string ): Promise< void > {
+	await expect( async () => {
+		await page.goto( `/wp-admin/post.php?post=${ id }&action=edit` );
+	} ).toPass( { timeout: 30_000 } );
+}
+
 test.describe( 'F9 the classic editor box', () => {
 	test.describe.configure( { timeout: 300_000 } );
 
@@ -29,7 +36,7 @@ test.describe( 'F9 the classic editor box', () => {
 		await expect.poll( () => JSON.parse( wpCli( 'option get perfa11y_state' ) ).phase, { timeout: 240_000 } ).toBe( 'finished' );
 
 		const id = wpCli( 'post list --post_type=page --name=lab-six --meta_key=_e2e_a11y_lab --field=ID' ).trim();
-		await page.goto( `/wp-admin/post.php?post=${ id }&action=edit` );
+		await gotoEditor( page, id );
 		const box = page.locator( '#perfa11y-editor' );
 		await expect( box.getByRole( 'link', { name: 'Open in Accessibility Checker' } ) ).toBeVisible();
 		await expect( box.locator( 'ul' ).first().locator( 'li' ).first() ).toContainText( 'element' );
@@ -66,7 +73,7 @@ test.describe( 'F9 the block editor panel', () => {
 	// Opens the post with the welcome guide and the starter-pattern dialog switched off.
 	async function openPost( page: Page, editor: Editor, id: string, beforeReload = () => {} ): Promise< void > {
 		wpCli( 'user meta delete 1 wp_persisted_preferences' );
-		await page.goto( `/wp-admin/post.php?post=${ id }&action=edit` );
+		await gotoEditor( page, id );
 		await editor.setPreferences( 'core/edit-post', { welcomeGuide: false } );
 		await editor.setPreferences( 'core', { enableChoosePatternModal: false, fullscreenMode: false, openPanels: [ 'post-status' ] } );
 		beforeReload();
