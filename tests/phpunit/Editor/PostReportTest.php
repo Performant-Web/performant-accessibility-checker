@@ -37,14 +37,14 @@ class PostReportTest extends WP_UnitTestCase {
 		$wpdb->query( 'DELETE FROM ' . Lifecycle::table( 'findings' ) );
 	}
 
-	private function page_for( int $post_id, string $scanned ): int {
+	private function page_for( int $post_id, string $scanned, string $type = 'post' ): int {
 		global $wpdb;
 		$wpdb->insert(
 			Lifecycle::table( 'pages' ),
 			array(
-				'url_hash'    => md5( (string) $post_id ),
+				'url_hash'    => md5( $type . $post_id ),
 				'url'         => get_permalink( $post_id ),
-				'object_type' => 'post',
+				'object_type' => $type,
 				'object_id'   => $post_id,
 				'scan_status' => 'ok',
 				'scanned'     => $scanned,
@@ -110,5 +110,29 @@ class PostReportTest extends WP_UnitTestCase {
 		$this->assertNull( PostReport::for_post( $post )['page'] );
 		$this->page_for( $post->ID, '2000-01-01 00:00:00' );
 		$this->assertTrue( PostReport::for_post( $post )['page']['changed'] );
+	}
+
+	public function test_a_password_protected_or_future_post_is_not_public(): void {
+		$protected = $this->post( '', array( 'post_password' => 'secret' ) );
+		$this->assertFalse( PostReport::for_post( $protected )['public'] );
+		$future = $this->post(
+			'',
+			array(
+				'post_status'   => 'future',
+				'post_date'     => '2099-01-01 00:00:00',
+				'post_date_gmt' => '2099-01-01 00:00:00',
+			)
+		);
+		$this->assertFalse( PostReport::for_post( $future )['public'] );
+	}
+
+	public function test_a_static_front_page_reads_the_home_row(): void {
+		update_option( 'show_on_front', 'page' );
+		$front = $this->post( '', array( 'post_type' => 'page' ) );
+		update_option( 'page_on_front', $front->ID );
+		$home   = $this->page_for( $front->ID, '2030-01-01 00:00:00', 'home' );
+		$report = PostReport::for_post( $front );
+		$this->assertNotNull( $report['page'] );
+		$this->assertSame( $home, $report['page']['id'] );
 	}
 }

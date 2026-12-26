@@ -580,8 +580,63 @@ class RestTest extends WP_UnitTestCase {
 		$this->assertSame( 401, $this->call( 'GET', '/editor/' . $post )->get_status() );
 	}
 
+	public function test_editor_route_is_blocked_once_cleaned(): void {
+		$post = self::factory()->post->create();
+		update_site_option( Lifecycle::CLEANED_OPTION, 1 );
+		$response = $this->call( 'GET', '/editor/' . $post );
+		$this->assertSame( 409, $response->get_status() );
+		$this->assertSame( 'perfa11y_cleaned', $response->as_error()->get_error_code() );
+	}
+
+	public function test_editor_route_says_no_post_for_an_attachment(): void {
+		$att      = self::factory()->attachment->create_upload_object( DIR_TESTDATA . '/images/canola.jpg' );
+		$response = $this->call( 'GET', '/editor/' . $att );
+		$this->assertSame( 404, $response->get_status() );
+		$this->assertSame( 'perfa11y_no_post', $response->as_error()->get_error_code() );
+	}
+
+	/**
+	 * A scanned page for the post, with one issue and one review finding, so both queries of ours run.
+	 *
+	 * @param int $post_id The post.
+	 */
+	private function scanned_page_with_findings( int $post_id ): void {
+		global $wpdb;
+		$wpdb->insert(
+			Lifecycle::table( 'pages' ),
+			array(
+				'url_hash'    => md5( (string) $post_id ),
+				'url'         => get_permalink( $post_id ),
+				'object_type' => 'post',
+				'object_id'   => $post_id,
+				'scan_status' => 'ok',
+				'scanned'     => '2030-01-01 00:00:00',
+			)
+		);
+		$page = (int) $wpdb->insert_id;
+		$rows = array(
+			array( 'image-alt', 'issue', 3, 2 ),
+			array( 'color-contrast', 'review', 2, 1 ),
+		);
+		foreach ( $rows as [ $rule, $kind, $impact, $elements ] ) {
+			$wpdb->insert(
+				Lifecycle::table( 'findings' ),
+				array(
+					'page_id'  => $page,
+					'rule'     => $rule,
+					'kind'     => $kind,
+					'impact'   => $impact,
+					'elements' => $elements,
+					'ignored'  => 0,
+					'samples'  => '[]',
+				)
+			);
+		}
+	}
+
 	public function test_editor_route_query_budget(): void {
 		$post = self::factory()->post->create( array( 'post_content' => '<img src="a.jpg">' ) );
+		$this->scanned_page_with_findings( $post );
 		$this->call( 'GET', '/editor/' . $post ); // Warm WordPress's own caches.
 		global $wpdb;
 		$ours  = 0;
@@ -592,8 +647,9 @@ class RestTest extends WP_UnitTestCase {
 			return $sql;
 		};
 		add_filter( 'query', $count );
-		$this->call( 'GET', '/editor/' . $post );
+		$response = $this->call( 'GET', '/editor/' . $post );
 		remove_filter( 'query', $count );
 		$this->assertLessThanOrEqual( 4, $ours );
+		$this->assertCount( 2, $response->get_data()['findings'] );
 	}
 }
