@@ -107,13 +107,36 @@ class PreviewTest extends WP_UnitTestCase {
 				'post_title'     => 'Open',
 			)
 		);
+		// As an administrator the form has no author, email or url fields, so strip the labels from what a visitor gets.
+		$strip_fields   = static fn( array $fields ): array => array_map( static fn( $html ) => preg_replace( '#<label[^>]*>.*?</label>#s', '', $html ), $fields );
+		$strip_defaults = static fn( array $defaults ): array => array_merge( $defaults, array( 'comment_field' => preg_replace( '#<label[^>]*>.*?</label>#s', '', $defaults['comment_field'] ) ) );
+		add_filter( 'comment_form_default_fields', $strip_fields );
+		add_filter( 'comment_form_defaults', $strip_defaults );
 		global $wpdb;
 		$before = $wpdb->num_queries;
 		$found  = Preview::for( 'comment-labels' );
+		remove_filter( 'comment_form_default_fields', $strip_fields );
+		remove_filter( 'comment_form_defaults', $strip_defaults );
 		$this->assertLessThanOrEqual( 6, $wpdb->num_queries - $before );
 		$this->assertSame( 1, $found['posts'] );
+		$this->assertSame( 4, $found['changes'] );
+		$this->assertStringContainsString( 'id="author"', $found['examples'][0]['before'] );
+		$this->assertStringContainsString( 'aria-label="Name"', $found['examples'][0]['after'] );
 		$this->assertGreaterThan( 0, get_current_user_id() );
-		$this->assertStringContainsString( 'id="author"', $found['examples'][0]['before'] ?? 'id="author"' );
+	}
+
+	public function test_comment_labels_preview_already_labelled(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		self::factory()->post->create(
+			array(
+				'comment_status' => 'open',
+				'post_title'     => 'Open',
+			)
+		);
+		$found = Preview::for( 'comment-labels' );
+		$this->assertSame( 1, $found['posts'] );
+		$this->assertSame( 0, $found['changes'] );
+		$this->assertSame( array(), $found['examples'] );
 	}
 
 	public function test_read_more_preview(): void {
