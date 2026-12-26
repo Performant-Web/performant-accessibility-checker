@@ -40,6 +40,30 @@ test.describe( 'Must never 1 and 5: nothing of ours reaches a visitor', () => {
 		}
 	} );
 
+	test( 'all six new fixes on: still nothing of ours on the page', async ( { requestUtils, browser, baseURL } ) => {
+		for ( const fix of [ 'no-target', 'no-redundant-title', 'no-positive-tabindex', 'search-label', 'comment-labels', 'read-more-title' ] ) {
+			await requestUtils.rest( { method: 'POST', path: '/performant-a11y/v1/fixes', data: { fix, on: true } } );
+		}
+		try {
+			const context = await browser.newContext( { storageState: { cookies: [], origins: [] }, baseURL } );
+			const page = await context.newPage();
+			expect( ( await page.goto( postUrl ) )?.status() ).toBe( 200 );
+			const found = await page.evaluate( ( source ) => {
+				const re = new RegExp( source, 'i' );
+				return {
+					assets: [ ...document.querySelectorAll( 'script, link, style' ) ].filter( ( el ) => re.test( el.getAttribute( 'src' ) ?? el.getAttribute( 'href' ) ?? '' ) || re.test( el.id ) || re.test( el.className ) ).length,
+					elements: [ ...document.querySelectorAll( '[id], [class], [data-perfa11y]' ) ].filter( ( el ) => re.test( el.id ) || re.test( el.getAttribute( 'class' ) ?? '' ) || el.hasAttribute( 'data-perfa11y' ) ).length,
+					storage: [ ...Object.keys( localStorage ), ...Object.keys( sessionStorage ) ].filter( ( k ) => re.test( k ) ).length,
+				};
+			}, OURS.source );
+			expect( found ).toEqual( { assets: 0, elements: 0, storage: 0 } );
+			expect( await context.cookies(), 'cookies set' ).toEqual( [] );
+			await context.close();
+		} finally {
+			wpCli( `eval 'update_option( "perfa11y_fixes", array() );'` );
+		}
+	} );
+
 	for ( const on of [ false, true ] ) {
 		test( `the fix ${ on ? 'on' : 'off' }: no script, style or element of ours, no cookie, no storage`, async ( { requestUtils, browser, baseURL } ) => {
 			await setFix( requestUtils, on );

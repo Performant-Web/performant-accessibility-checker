@@ -178,7 +178,12 @@
 			window.location.assign( url.toString() );
 		} catch ( error ) {
 			button.disabled = false;
-			say( $( 'fix-error' ), fixError( error ) );
+			say(
+				button.parentElement.querySelector(
+					'[data-perfa11y="fix-error"]'
+				),
+				fixError( error )
+			);
 		}
 	};
 	document

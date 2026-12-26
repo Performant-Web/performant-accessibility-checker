@@ -20,7 +20,7 @@ test.describe( 'F6 the Fixes tab', () => {
 	test( 'previews, switches on and off', async ( { admin, page, request } ) => {
 		await admin.visitAdminPage( 'tools.php', TAB );
 		await expect( page.getByRole( 'button', { name: 'Switch on' } ) ).toHaveCount( 0 );
-		await page.getByRole( 'link', { name: 'Preview' } ).click();
+		await page.locator( '[data-fix="alt-from-library"]' ).getByRole( 'link', { name: 'Preview' } ).click();
 		await expect( page.getByText( 'Kettle post' ) ).toBeVisible();
 		await expect( page.getByRole( 'cell', { name: 'Red kettle' } ) ).toBeVisible();
 		await page.getByRole( 'button', { name: 'Switch on' } ).click();
@@ -55,5 +55,37 @@ test.describe( 'F6 the Fixes tab', () => {
 			'Your session has ended. Reload this page to continue.'
 		);
 		await expect( page.getByRole( 'button', { name: 'Switch on' } ) ).toBeEnabled();
+	} );
+} );
+
+// F8 criterion 10: preview no-target, switch on, the link has no target, switch off, it has again.
+test.describe( 'F8 a content fix has its own preview and switch', () => {
+	let id = '';
+	test.beforeAll( () => {
+		wpCli( CLEAN );
+		id = String(
+			wpCli(
+				'eval \'$p = wp_insert_post( array( "post_title" => "Target post", "post_status" => "publish", "post_content" => "<p><a href=\\"https://example.org/out\\" target=\\"_blank\\">Out</a></p>" ) ); update_option( "perfa11y_e2e_fix", array( 0, $p ) ); echo $p;\''
+			)
+		).trim();
+	} );
+	test.afterAll( () => {
+		wpCli( CLEAN );
+	} );
+
+	test( 'no-target: preview, on, off', async ( { admin, page, request } ) => {
+		await admin.visitAdminPage( 'tools.php', TAB );
+		await expect( page.getByRole( 'button', { name: 'Switch on' } ) ).toHaveCount( 0 );
+		await page.locator( '[data-fix="no-target"]' ).getByRole( 'link', { name: 'Preview' } ).click();
+		await expect( page.getByText( 'Target post' ) ).toBeVisible();
+		await page.getByRole( 'button', { name: 'Switch on' } ).click();
+		await expect( page.getByText( 'This fix is on.' ) ).toBeVisible();
+		let html = await ( await request.get( '/?p=' + id ) ).text();
+		expect( html ).toContain( 'href="https://example.org/out"' );
+		expect( html ).not.toContain( 'target="_blank"' );
+		await page.getByRole( 'button', { name: 'Switch off' } ).click();
+		await expect( page.getByRole( 'button', { name: 'Switch off' } ) ).toHaveCount( 0 );
+		html = await ( await request.get( '/?p=' + id ) ).text();
+		expect( html ).toContain( 'target="_blank"' );
 	} );
 } );
