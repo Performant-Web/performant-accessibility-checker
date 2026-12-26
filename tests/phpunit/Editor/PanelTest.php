@@ -87,6 +87,36 @@ class PanelTest extends WP_UnitTestCase {
 		remove_filter( 'use_block_editor_for_post', '__return_true' );
 	}
 
+	private function open_block_editor( int $post_id ): void {
+		// phpcs:ignore WordPress.WP.GlobalVariablesOverride
+		$GLOBALS['post'] = get_post( $post_id );
+		Panel::enqueue_block_editor();
+	}
+
+	public function test_block_editor_gets_editor_script_for_administrator(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->open_block_editor( self::factory()->post->create() );
+		$this->assertTrue( wp_script_is( 'perfa11y-editor', 'enqueued' ) );
+		$this->assertTrue( wp_script_is( 'perfa11y-editor-scan', 'enqueued' ) );
+		$this->assertFalse( wp_script_is( 'perfa11y-editor-classic', 'enqueued' ) );
+		wp_dequeue_script( 'perfa11y-editor' );
+		wp_deregister_script( 'perfa11y-editor' );
+	}
+
+	public function test_block_editor_gets_nothing_without_the_screen_capability(): void {
+		$author = self::factory()->user->create( array( 'role' => 'author' ) );
+		wp_set_current_user( $author );
+		$this->open_block_editor( self::factory()->post->create( array( 'post_author' => $author ) ) );
+		$this->assertFalse( wp_script_is( 'perfa11y-editor', 'enqueued' ) );
+		$this->assertFalse( wp_script_is( 'perfa11y-editor-scan', 'enqueued' ) );
+	}
+
+	public function test_editor_script_is_4_kb_or_less_gzipped(): void {
+		$file = dirname( __DIR__, 3 ) . '/assets/editor.js';
+		$this->assertFileExists( $file );
+		$this->assertLessThanOrEqual( 4096, strlen( gzencode( (string) file_get_contents( $file ), 9 ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+	}
+
 	public function test_front_end_enqueues_neither(): void {
 		wp_set_current_user( 0 );
 		do_action( 'wp_enqueue_scripts' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound

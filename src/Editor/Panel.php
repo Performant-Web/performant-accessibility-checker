@@ -15,18 +15,19 @@ use Performant\AccessibilityChecker\Status;
 use WP_Post;
 
 /**
- * The classic editor's box. Nothing is hooked on save: the classic save reloads the screen, which fetches again.
+ * The classic editor's box and the block editor's panel script. Nothing is hooked on save: the classic save reloads the screen, which fetches again.
  */
 final class Panel {
 
 	public const BOX = 'perfa11y-editor';
 
 	/**
-	 * Hook the two admin actions.
+	 * Hook the admin actions.
 	 */
 	public static function init(): void {
 		add_action( 'add_meta_boxes', array( self::class, 'add_box' ), 10, 2 );
 		add_action( 'admin_enqueue_scripts', array( self::class, 'enqueue' ) );
+		add_action( 'enqueue_block_editor_assets', array( self::class, 'enqueue_block_editor' ) );
 	}
 
 	/**
@@ -90,10 +91,33 @@ final class Panel {
 		if ( ! $post || use_block_editor_for_post( $post ) ) {
 			return;
 		}
-		wp_enqueue_script( 'perfa11y-editor-scan', plugins_url( 'assets/editor-scan.js', PERFA11Y_FILE ), array( 'wp-api-fetch', 'wp-i18n' ), PERFA11Y_VERSION, true );
 		wp_enqueue_script( 'perfa11y-editor-classic', plugins_url( 'assets/editor-classic.js', PERFA11Y_FILE ), array( 'perfa11y-editor-scan', 'wp-i18n' ), PERFA11Y_VERSION, true );
-		wp_set_script_translations( 'perfa11y-editor-scan', 'performant-accessibility-checker' );
 		wp_set_script_translations( 'perfa11y-editor-classic', 'performant-accessibility-checker' );
+		self::enqueue_scan( $post );
+	}
+
+	/**
+	 * The block editor's sidebar panel script, for a post the user may see the panel for.
+	 */
+	public static function enqueue_block_editor(): void {
+		$post = self::target( get_post() );
+		if ( ! $post ) {
+			return;
+		}
+		$deps = array( 'perfa11y-editor-scan', 'wp-plugins', 'wp-editor', 'wp-element', 'wp-components', 'wp-data', 'wp-api-fetch', 'wp-i18n' );
+		wp_enqueue_script( 'perfa11y-editor', plugins_url( 'assets/editor.js', PERFA11Y_FILE ), $deps, PERFA11Y_VERSION, true );
+		wp_set_script_translations( 'perfa11y-editor', 'performant-accessibility-checker' );
+		self::enqueue_scan( $post );
+	}
+
+	/**
+	 * The single-page scan and the settings both editors share.
+	 *
+	 * @param WP_Post $post The post.
+	 */
+	private static function enqueue_scan( WP_Post $post ): void {
+		wp_enqueue_script( 'perfa11y-editor-scan', plugins_url( 'assets/editor-scan.js', PERFA11Y_FILE ), array( 'wp-api-fetch', 'wp-i18n' ), PERFA11Y_VERSION, true );
+		wp_set_script_translations( 'perfa11y-editor-scan', 'performant-accessibility-checker' );
 		wp_add_inline_script( 'perfa11y-editor-scan', 'window.perfa11yEditor = ' . wp_json_encode( self::settings( $post ) ) . ';', 'before' );
 	}
 
