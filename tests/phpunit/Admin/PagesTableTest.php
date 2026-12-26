@@ -333,4 +333,71 @@ class PagesTableTest extends WP_UnitTestCase {
 			)
 		);
 	}
+
+	public function test_type_filter_separates_posts_terms_and_archives(): void {
+		$this->row(
+			'http://e.test/p1/',
+			array(
+				'object_type'    => 'post',
+				'object_subtype' => 'post',
+				'object_id'      => 1,
+			)
+		);
+		$this->row(
+			'http://e.test/p2/',
+			array(
+				'object_type'    => 'post',
+				'object_subtype' => 'post',
+				'object_id'      => 2,
+			)
+		);
+		$this->row(
+			'http://e.test/t1/',
+			array(
+				'object_type'    => 'term',
+				'object_subtype' => 'category',
+				'object_id'      => 3,
+			)
+		);
+		$this->row(
+			'http://e.test/t2/',
+			array(
+				'object_type'    => 'term',
+				'object_subtype' => 'category',
+				'object_id'      => 4,
+			)
+		);
+		$this->row(
+			'http://e.test/a/',
+			array(
+				'object_type'    => 'archive',
+				'object_subtype' => 'post',
+			)
+		);
+		$this->assertEqualSets( array( 'http://e.test/t1/', 'http://e.test/t2/' ), $this->urls( array( 'post_type' => 'term' ) ) );
+		$this->assertSame( array( 'http://e.test/a/' ), $this->urls( array( 'post_type' => 'archive' ) ) );
+		$this->assertEqualSets( array( 'http://e.test/p1/', 'http://e.test/p2/' ), $this->urls( array( 'post_type' => 'post' ) ) );
+	}
+
+	public function test_a_term_row_shows_the_term_not_the_post_with_the_same_id(): void {
+		$_GET = array();
+		$term = self::factory()->category->create_and_get( array( 'name' => 'Tidings' ) );
+		self::factory()->post->create(
+			array(
+				'post_title' => 'Wrong post',
+				'import_id'  => $term->term_id,
+			)
+		);
+		$this->row(
+			'http://e.test/t/',
+			array(
+				'object_type'    => 'term',
+				'object_subtype' => 'category',
+				'object_id'      => $term->term_id,
+			)
+		);
+		$html = $this->html();
+		$this->assertStringContainsString( 'Tidings (Category)', $html );
+		$this->assertStringNotContainsString( 'Wrong post', $html );
+	}
 }

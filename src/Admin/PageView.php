@@ -84,8 +84,8 @@ final class PageView {
 	 */
 	private static function header( array $page ): void {
 		$title = $page['is_home'] ? __( 'Home page', 'performant-accessibility-checker' ) : '';
-		if ( '' === $title && 'post' === $page['object_type'] && (int) $page['object_id'] > 0 ) {
-			$title = get_the_title( (int) $page['object_id'] );
+		if ( '' === $title ) {
+			$title = PagesTable::row_title( $page );
 		}
 		$labels  = PageStatus::labels();
 		$scanned = '—';

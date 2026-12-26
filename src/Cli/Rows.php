@@ -37,7 +37,7 @@ final class Rows {
 		foreach ( $found as $row ) {
 			$rows[] = array(
 				'url'         => (string) $row['url'],
-				'type'        => 1 === (int) $row['is_home'] ? 'home' : (string) $row['object_subtype'],
+				'type'        => self::type( $row ),
 				'scan_status' => (string) $row['scan_status'],
 				'scan_detail' => (string) ( $row['scan_detail'] ?? '' ),
 				'issues'      => (string) (int) $row['issues'],
@@ -47,6 +47,19 @@ final class Rows {
 			);
 		}
 		return $rows;
+	}
+
+	/**
+	 * The `type` column: home, the post type, the taxonomy, or archive:<post type>.
+	 *
+	 * @param array<string,mixed> $row A page row.
+	 */
+	private static function type( array $row ): string {
+		if ( 1 === (int) $row['is_home'] ) {
+			return 'home';
+		}
+		$subtype = (string) $row['object_subtype'];
+		return 'archive' === $row['object_type'] ? 'archive:' . $subtype : $subtype;
 	}
 
 	/**

@@ -135,11 +135,33 @@ class CliTest extends WP_UnitTestCase {
 		$this->assertSame( 'Phase', array_key_first( Cli::status_lines() ) );
 	}
 
+	public function test_pages_rows_type_names_terms_and_archives(): void {
+		$this->page(
+			'cat',
+			array(
+				'object_type'    => 'term',
+				'object_subtype' => 'category',
+				'object_id'      => 5,
+				'modified'       => '2024-01-01 00:00:00',
+			)
+		);
+		$this->page(
+			'book',
+			array(
+				'object_type'    => 'archive',
+				'object_subtype' => 'book',
+				'modified'       => '2023-01-01 00:00:00',
+			)
+		);
+		$this->assertSame( array( 'category', 'archive:book' ), array_column( Rows::pages_rows( array() ), 'type' ) );
+	}
+
 	public function test_pages_rows_rank_and_filter(): void {
 		$this->page(
 			'old',
 			array(
 				'modified'       => '2020-01-01 00:00:00',
+				'object_type'    => 'post',
 				'object_subtype' => 'post',
 				'scan_status'    => 'ok',
 			)
@@ -148,6 +170,7 @@ class CliTest extends WP_UnitTestCase {
 			'new',
 			array(
 				'modified'       => '2024-01-01 00:00:00',
+				'object_type'    => 'post',
 				'object_subtype' => 'page',
 				'scan_status'    => 'timeout',
 				'scan_detail'    => 'slow',

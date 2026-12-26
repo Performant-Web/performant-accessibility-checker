@@ -126,9 +126,64 @@ class PagesFilterTest extends WP_UnitTestCase {
 	}
 
 	public function test_post_types_offer_home_and_the_stored_subtypes(): void {
-		$this->row( 'http://e.test/a/', array( 'object_subtype' => 'page' ) );
+		$this->row(
+			'http://e.test/a/',
+			array(
+				'object_type'    => 'post',
+				'object_subtype' => 'page',
+			)
+		);
 		$html = $this->html();
 		$this->assertStringContainsString( 'value="home"', $html );
 		$this->assertStringContainsString( 'value="page"', $html );
+	}
+
+	public function test_type_dropdown_names_the_archive_types_and_hides_taxonomies(): void {
+		$this->row( 'http://e.test/', array( 'is_home' => 1 ) );
+		$this->row(
+			'http://e.test/a/',
+			array(
+				'object_type'    => 'post',
+				'object_subtype' => 'post',
+			)
+		);
+		$this->row(
+			'http://e.test/b/',
+			array(
+				'object_type'    => 'post',
+				'object_subtype' => 'page',
+			)
+		);
+		$this->row(
+			'http://e.test/c1/',
+			array(
+				'object_type'    => 'term',
+				'object_subtype' => 'category',
+				'object_id'      => 3,
+			)
+		);
+		$this->row(
+			'http://e.test/c2/',
+			array(
+				'object_type'    => 'term',
+				'object_subtype' => 'category',
+				'object_id'      => 4,
+			)
+		);
+		$this->row(
+			'http://e.test/book/',
+			array(
+				'object_type'    => 'archive',
+				'object_subtype' => 'book',
+			)
+		);
+		$html = $this->html();
+		$this->assertStringContainsString( 'value="home"', $html );
+		$this->assertStringContainsString( 'value="page"', $html );
+		$this->assertStringContainsString( 'value="post"', $html );
+		$this->assertStringContainsString( 'value="term"', $html );
+		$this->assertStringContainsString( 'value="archive"', $html );
+		$this->assertStringNotContainsString( 'value="category"', $html );
+		$this->assertStringNotContainsString( 'value="book"', $html );
 	}
 }
