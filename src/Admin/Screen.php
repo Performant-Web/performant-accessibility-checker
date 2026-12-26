@@ -31,6 +31,7 @@ final class Screen {
 	 */
 	public static function init(): void {
 		add_action( 'admin_menu', array( self::class, 'add_menu' ) );
+		MediaColumns::init();
 	}
 
 	/**
