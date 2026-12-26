@@ -17,7 +17,7 @@ test.describe( 'F12 media list view', () => {
 
 	test( 'shows the Alt text column and searches alt text', async ( { admin, page } ) => {
 		await admin.visitAdminPage( 'upload.php', 'mode=list' );
-		await expect( page.getByRole( 'columnheader', { name: 'Alt text' } ) ).toBeVisible();
+		await expect( page.locator( 'thead' ).getByRole( 'columnheader', { name: 'Alt text' } ) ).toBeVisible();
 		await expect( page.getByRole( 'link', { name: 'Add on the Alt text tab' } ) ).toHaveCount( 1 );
 		await expect( page.locator( 'td.perfa11y_alt', { hasText: 'Red teapot' } ) ).toHaveCount( 1 );
 
