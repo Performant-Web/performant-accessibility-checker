@@ -4,7 +4,7 @@ import { accessibilityLab, labPages } from './utils/lab';
 
 // SPEC §11, §15.2: the conflict run, nightly matrix only. It needs LiteSpeed Cache and Elementor
 // installed in the site under test. Without them each case skips and says so, unless
-// PERFA11Y_CONFLICTS_REQUIRED=1 (set it in the run that is meant to install them): then a missing plugin
+// PERFA11Y_CONFLICTS_REQUIRED=1 (set it in the run that is meant to install them; bin/check forwards it into the container): then a missing plugin
 // fails the run, so a conflict run can never pass for nothing.
 const SCREEN = 'page=performant-accessibility-checker';
 const CLEAR = 'eval \'global $wpdb; $wpdb->query( "DELETE FROM {$wpdb->prefix}perfa11y_pages" ); $wpdb->query( "DELETE FROM {$wpdb->prefix}perfa11y_findings" ); delete_option( "perfa11y_state" );\'';
