@@ -382,6 +382,46 @@ class InventoryTest extends WP_UnitTestCase {
 		unset( $two );
 	}
 
+	public function test_a_changed_post_in_two_categories_queues_both_archives(): void {
+		global $wpdb;
+		remove_filter( 'perfa11y_taxonomies', '__return_empty_array' );
+		$a   = self::factory()->category->create();
+		$b   = self::factory()->category->create();
+		$c   = self::factory()->category->create();
+		$two = $this->posts( 1, array( 'post_category' => array( $a, $b ) ) )[0];
+		$this->posts( 1, array( 'post_category' => array( $c ) ) );
+		$this->run_scan();
+		$table = Lifecycle::table( 'pages' );
+		$wpdb->query( "UPDATE {$table} SET scan_status = 'ok', scanned = '2030-01-01 00:00:00', queued = 0" );
+
+		$wpdb->update( $wpdb->posts, array( 'post_modified_gmt' => '2030-06-01 00:00:00' ), array( 'ID' => $two ) );
+		clean_post_cache( $two );
+		$this->run_scan( 'changed' );
+		$queued = $wpdb->get_results( "SELECT object_type, object_id FROM {$table} WHERE queued = 1 AND is_home = 0", ARRAY_A );
+
+		$this->assertContains(
+			array(
+				'object_type' => 'term',
+				'object_id'   => (string) $a,
+			),
+			$queued
+		);
+		$this->assertContains(
+			array(
+				'object_type' => 'term',
+				'object_id'   => (string) $b,
+			),
+			$queued
+		);
+		$this->assertNotContains(
+			array(
+				'object_type' => 'term',
+				'object_id'   => (string) $c,
+			),
+			$queued
+		);
+	}
+
 	public function test_saving_a_post_touches_neither_table(): void {
 		global $wpdb;
 		$seen = 0;

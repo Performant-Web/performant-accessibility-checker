@@ -105,11 +105,8 @@ class RestTest extends WP_UnitTestCase {
 	private function start_scanning( int $posts = 5 ): void {
 		$this->make_posts( $posts );
 		$this->call( 'POST', '/scan', array( 'scope' => 'all' ) );
-		$phase = '';
-		for ( $i = 0; $i < 3 && 'scanning' !== $phase; $i++ ) { // Posts, then the archives.
-			$phase = $this->call( 'POST', '/scan/step' )->get_data()['phase'];
-		}
-		$this->assertSame( 'scanning', $phase );
+		$this->assertSame( 'inventory', $this->call( 'POST', '/scan/step' )->get_data()['phase'], 'the posts batch' );
+		$this->assertSame( 'scanning', $this->call( 'POST', '/scan/step' )->get_data()['phase'], 'the archives batch' );
 	}
 
 	private function age_heartbeat( int $seconds ): void {

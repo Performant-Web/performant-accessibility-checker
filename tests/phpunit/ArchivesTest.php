@@ -52,7 +52,7 @@ class ArchivesTest extends WP_UnitTestCase {
 	 * Run a whole inventory.
 	 *
 	 * @param callable|null $now The clock.
-	 * @return array{posts:int,archives:int,total:int} Calls of each phase and the archive total.
+	 * @return array{posts:int,archives:int,total:int,public:int} Calls of each phase, the archive total and public_total.
 	 */
 	private function run_scan( ?callable $now = null ): array {
 		++$this->scan;
@@ -61,10 +61,14 @@ class ArchivesTest extends WP_UnitTestCase {
 			'posts'    => 0,
 			'archives' => 0,
 			'total'    => 0,
+			'public'   => 0,
 		);
 		do {
 			$answer = Inventory::batch( $this->scan, $done, $now );
 			$done   = $answer['done'];
+			if ( null !== $answer['public_total'] ) {
+				$calls['public'] = $answer['public_total'];
+			}
 			++$calls['posts'];
 		} while ( ! $answer['finished'] );
 		$read = 0;
@@ -75,6 +79,7 @@ class ArchivesTest extends WP_UnitTestCase {
 			++$calls['archives'];
 		} while ( ! $step['finished'] );
 		Inventory::finish( $this->scan, 'all', 1280 );
+		$calls['public'] += $calls['total'];
 		return $calls;
 	}
 
@@ -122,9 +127,9 @@ class ArchivesTest extends WP_UnitTestCase {
 
 	public function test_the_cap_keeps_home_and_posts_before_archives(): void {
 		add_filter( 'perfa11y_max_pages', static fn() => 20 );
-		$cat = self::factory()->category->create();
+		$cats = self::factory()->category->create_many( 3 );
 		for ( $i = 0; $i < 25; $i++ ) {
-			self::factory()->post->create( array( 'post_category' => array( $cat ) ) );
+			self::factory()->post->create( array( 'post_category' => array( $cats[ $i % 3 ] ) ) );
 		}
 		$this->only( array( 'category' ) );
 		$this->register_book();
@@ -133,8 +138,24 @@ class ArchivesTest extends WP_UnitTestCase {
 
 		$this->assertSame( 20, (int) $GLOBALS['wpdb']->get_var( 'SELECT COUNT(*) FROM ' . Lifecycle::table( 'pages' ) ) );
 		$this->assertSame( 0, $this->count_type( 'term' ) + $this->count_type( 'archive' ) );
-		$this->assertSame( 2, $calls['total'] );
+		$this->assertSame( 4, $calls['total'] ); // 3 category archives and the book archive.
+		$this->assertSame( 30, $calls['public'] ); // The home page, 25 posts and 4 archives, cap or not.
 		unregister_post_type( 'book' );
+	}
+
+	public function test_a_post_type_archive_row_goes_when_the_archive_is_gone(): void {
+		$this->register_book();
+		self::factory()->post->create( array( 'post_status' => 'publish' ) );
+
+		$this->run_scan();
+		global $wpdb;
+		$row = $wpdb->get_row( 'SELECT object_type, object_subtype, object_id FROM ' . Lifecycle::table( 'pages' ) . " WHERE object_type = 'archive'", ARRAY_A );
+		$this->assertSame( 'book', $row['object_subtype'] );
+		$this->assertSame( '0', (string) $row['object_id'] );
+
+		unregister_post_type( 'book' );
+		$this->run_scan();
+		$this->assertSame( 0, $this->count_type( 'archive' ) );
 	}
 
 	public function test_500_term_archives_take_one_archive_call_of_8_queries_or_fewer(): void {
