@@ -9,13 +9,21 @@ const PLUGIN = 'performant-accessibility-checker/performant-accessibility-checke
 const SCREENS = [ 'index.php', 'edit.php', 'edit.php?post_type=page', 'plugins.php', 'options-general.php', 'upload.php', 'users.php' ];
 const WOOCOMMERCE_SCREEN = 'admin.php?page=wc-settings';
 const MENTIONS = /accessibility checker|performant/i;
+// F12 (#143) adds the Alt text column to the media library's list view on purpose: its header, its
+// cells and its Screen Options toggle carry this prefix. Only that column, only on upload.php.
+const MEDIA_SCREEN = 'upload.php';
+const MEDIA_COLUMN = 'perfa11y_alt';
 
 /** What of ours is on the current screen, one line each. */
-async function oursOnScreen( page: Page ): Promise< string[] > {
-	return page.evaluate( ( mentions ) => {
+async function oursOnScreen( page: Page, allowedPrefix: string | null ): Promise< string[] > {
+	return page.evaluate( ( { mentions, allowed } ) => {
 		const found: string[] = [];
 		const describe = ( el: Element ) => `<${ el.tagName.toLowerCase() } id="${ el.id }" class="${ el.getAttribute( 'class' ) ?? '' }">`;
 		for ( const el of Array.from( document.querySelectorAll( '[data-perfa11y-notice], [id*="perfa11y"], [class*="perfa11y"]' ) ) ) {
+			const marker = `${ el.id } ${ el.getAttribute( 'class' ) ?? '' }`;
+			if ( allowed && marker.includes( allowed ) ) {
+				continue;
+			}
 			found.push( `element of ours: ${ describe( el ) }` );
 		}
 		// WordPress's own update notice in our Plugins row isn't ours.
@@ -31,7 +39,7 @@ async function oursOnScreen( page: Page ): Promise< string[] > {
 			}
 		}
 		return found;
-	}, MENTIONS.source );
+	}, { mentions: MENTIONS.source, allowed: allowedPrefix } );
 }
 
 test.describe( 'Org pain suite: no nags', () => {
@@ -48,7 +56,7 @@ test.describe( 'Org pain suite: no nags', () => {
 		const found: Record< string, string[] > = {};
 		for ( const screen of screens ) {
 			await page.goto( `/wp-admin/${ screen }`, { waitUntil: 'load' } );
-			const ours = await oursOnScreen( page );
+			const ours = await oursOnScreen( page, screen === MEDIA_SCREEN ? MEDIA_COLUMN : null );
 			if ( ours.length ) {
 				found[ screen ] = ours;
 			}
