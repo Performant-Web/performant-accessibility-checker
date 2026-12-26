@@ -10,3 +10,7 @@ bin/dev wp eval-file wp-content/plugins/performant-accessibility-checker/tests/f
 
 Running it clears the fixture's rows and our findings table first, then seeds. `tests/phpunit/Admin/BudgetTest.php`
 includes `seed.php` and asserts the query counts; server time is asserted only when `PERFA11Y_NIGHTLY=1`.
+
+`perfa11y_fixture_terms( 2000 )` adds 2,000 `category` terms, each with one published fixture post (the archive batch
+budget). `perfa11y_fixture_seed()` takes `$archives`: that many of the 2,000 page rows are `term` rows (`category`)
+instead of `post` rows; `BudgetTest` passes 200. `perfa11y_fixture_clear()` removes the terms and posts too.
