@@ -14,8 +14,24 @@ async function gotoEditor( page: Page, id: string ): Promise< void > {
 	} ).toPass( { timeout: 30_000 } );
 }
 
+// lab-six's findings (tests/e2e/fixtures/a11y-lab.php): two images, an input, a link and a button without
+// text, grey text, and no lang on <html>. Each line is the box's "title (impact, count)".
+const LAB_SIX = [
+	'Image without alt text (Critical, 2 elements)',
+	'Form field without a label (Critical, 1 element)',
+	'Link without text (Serious, 1 element)',
+	'Button without text (Critical, 1 element)',
+	'Text too pale to read (Serious, 1 element)',
+	'Page language not set (Serious, 1 element)',
+];
+
+// Our editor GET and the single-page scan POST, in either permalink form (/wp-json/… or ?rest_route=…).
+const editorGet = ( url: URL ) => decodeURIComponent( url.href ).includes( '/performant-a11y/v1/editor/' );
+const scanPagePost = ( url: URL ) => decodeURIComponent( url.href ).includes( '/performant-a11y/v1/scan/page' );
+
 test.describe( 'F9 the classic editor box', () => {
-	test.describe.configure( { timeout: 300_000 } );
+	// Serial: the error and 409 tests use the scan the first test makes, and a retry starts from it again.
+	test.describe.configure( { mode: 'serial', timeout: 300_000 } );
 
 	test.beforeAll( () => {
 		accessibilityLab( 'on' );
@@ -39,19 +55,55 @@ test.describe( 'F9 the classic editor box', () => {
 		await gotoEditor( page, id );
 		const box = page.locator( '#perfa11y-editor' );
 		await expect( box.getByRole( 'link', { name: 'Open in Accessibility Checker' } ) ).toBeVisible();
-		await expect( box.locator( 'ul' ).first().locator( 'li' ).first() ).toContainText( 'element' );
+		const items = box.locator( 'ul' ).first().locator( 'li' );
+		await expect( items ).toHaveCount( LAB_SIX.length );
+		for ( const line of LAB_SIX ) {
+			await expect( items.filter( { hasText: line } ) ).toHaveCount( 1 );
+		}
 		await expect( box ).not.toContainText( 'Changed since scan' );
 
 		await box.getByRole( 'link', { name: 'Open in Accessibility Checker' } ).click();
 		await expect( page ).toHaveURL( /view=page/ );
 
-		wpCli( `eval 'sleep( 1 ); wp_update_post( array( "ID" => ${ id }, "post_excerpt" => "edited" ) );'` );
+		// Back-date the scan by a minute rather than wait: the edit sets post_modified to now, after the scan.
+		wpCli(
+			`eval 'global $wpdb; $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->prefix}perfa11y_pages SET scanned = DATE_SUB( scanned, INTERVAL 60 SECOND ) WHERE object_id = %d", ${ id } ) ); wp_update_post( array( "ID" => ${ id }, "post_excerpt" => "edited" ) );'`
+		);
 		await page.goto( `/wp-admin/post.php?post=${ id }&action=edit` );
 		await expect( box ).toContainText( 'Changed since scan' );
 
 		await box.getByRole( 'button', { name: 'Scan this page' } ).click();
 		await expect( box ).not.toContainText( 'Changed since scan', { timeout: 60_000 } );
 		await expect( box.getByRole( 'button', { name: 'Scan this page' } ) ).toBeEnabled();
+	} );
+
+	test( 'a failed load shows the error and Retry draws the box', async ( { page } ) => {
+		const id = wpCli( 'post list --post_type=page --name=lab-six --meta_key=_e2e_a11y_lab --field=ID' ).trim();
+		await page.route( editorGet, ( route ) =>
+			route.fulfill( { status: 500, contentType: 'application/json', body: JSON.stringify( { code: 'boom', message: 'Server error', data: { status: 500 } } ) } )
+		);
+		await gotoEditor( page, id );
+		const box = page.locator( '#perfa11y-editor' );
+		await expect( box ).toContainText( 'The results could not be loaded: Server error' );
+		await expect( box.getByRole( 'link', { name: 'Open in Accessibility Checker' } ) ).toHaveCount( 0 );
+
+		await page.unroute( editorGet );
+		await box.getByRole( 'button', { name: 'Retry' } ).click();
+		await expect( box.getByRole( 'link', { name: 'Open in Accessibility Checker' } ) ).toBeVisible();
+		await expect( box.locator( 'ul' ).first().locator( 'li' ) ).toHaveCount( LAB_SIX.length );
+		await expect( box.getByRole( 'button', { name: 'Retry' } ) ).toHaveCount( 0 );
+	} );
+
+	test( 'a scan already running answers 409: the box says so', async ( { page } ) => {
+		const id = wpCli( 'post list --post_type=page --name=lab-six --meta_key=_e2e_a11y_lab --field=ID' ).trim();
+		await page.route( scanPagePost, ( route ) =>
+			route.fulfill( { status: 409, contentType: 'application/json', body: JSON.stringify( { code: 'perfa11y_busy', message: 'Busy', data: { status: 409 } } ) } )
+		);
+		await gotoEditor( page, id );
+		const box = page.locator( '#perfa11y-editor' );
+		await box.getByRole( 'button', { name: 'Scan this page' } ).click();
+		await expect( box.getByRole( 'button', { name: 'A scan is running' } ) ).toBeDisabled();
+		await page.unroute( scanPagePost );
 	} );
 } );
 

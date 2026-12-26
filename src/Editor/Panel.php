@@ -133,8 +133,6 @@ final class Panel {
 		$parts = wp_parse_url( home_url() );
 		$port  = isset( $parts['port'] ) ? ':' . $parts['port'] : '';
 		return array(
-			'root'       => esc_url_raw( rest_url( Rest::NAMESPACE_ ) ),
-			'nonce'      => wp_create_nonce( 'wp_rest' ),
 			'postId'     => (int) $post->ID,
 			'width'      => State::width( State::running( $state ) ? $state : $last ),
 			'running'    => State::running( $state ),

@@ -54,7 +54,7 @@ class StringsTest extends WP_UnitTestCase {
 		}
 		$scripts = array_map(
 			static fn( $path ) => 'assets/' . basename( $path ),
-			(array) glob( PERFA11Y_DIR . '/assets/admin*.js' )
+			array_merge( (array) glob( PERFA11Y_DIR . '/assets/admin*.js' ), (array) glob( PERFA11Y_DIR . '/assets/editor*.js' ) )
 		);
 		foreach ( array_merge( $scripts, array( 'readme.txt' ) ) as $relative ) {
 			if ( is_readable( PERFA11Y_DIR . '/' . $relative ) ) {
@@ -68,6 +68,8 @@ class StringsTest extends WP_UnitTestCase {
 		$files = $this->files();
 		$this->assertContains( 'src/RulesCopy.php', $files );
 		$this->assertContains( 'readme.txt', $files );
+		$this->assertContains( 'assets/editor-classic.js', $files );
+		$this->assertContains( 'assets/editor-scan.js', $files );
 		$found = array();
 		foreach ( $files as $relative ) {
 			$text  = (string) file_get_contents( PERFA11Y_DIR . '/' . $relative ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
