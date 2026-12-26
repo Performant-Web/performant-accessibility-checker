@@ -8,6 +8,7 @@
 namespace Performant\AccessibilityChecker\Tests;
 
 use Performant\AccessibilityChecker\Archives;
+use Performant\AccessibilityChecker\Findings;
 use Performant\AccessibilityChecker\Inventory;
 use Performant\AccessibilityChecker\Lifecycle;
 use WP_UnitTestCase;
@@ -149,13 +150,29 @@ class ArchivesTest extends WP_UnitTestCase {
 
 		$this->run_scan();
 		global $wpdb;
-		$row = $wpdb->get_row( 'SELECT object_type, object_subtype, object_id FROM ' . Lifecycle::table( 'pages' ) . " WHERE object_type = 'archive'", ARRAY_A );
+		$row = $wpdb->get_row( 'SELECT id, object_type, object_subtype, object_id FROM ' . Lifecycle::table( 'pages' ) . " WHERE object_type = 'archive'", ARRAY_A );
 		$this->assertSame( 'book', $row['object_subtype'] );
 		$this->assertSame( '0', (string) $row['object_id'] );
+
+		$page_id = (int) $row['id'];
+		Findings::replace(
+			$page_id,
+			array(
+				array(
+					'rule'     => 'label',
+					'kind'     => 'issue',
+					'impact'   => 2,
+					'elements' => 1,
+					'samples'  => array(),
+				),
+			)
+		);
+		$this->assertCount( 1, Findings::for_page( $page_id ) );
 
 		unregister_post_type( 'book' );
 		$this->run_scan();
 		$this->assertSame( 0, $this->count_type( 'archive' ) );
+		$this->assertSame( array(), Findings::for_page( $page_id ) );
 	}
 
 	public function test_500_term_archives_take_one_archive_call_of_8_queries_or_fewer(): void {
