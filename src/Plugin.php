@@ -33,6 +33,9 @@ final class Plugin {
 		Scan\Request::init();
 		Rest::init();
 		Admin\Screen::init();
+		if ( is_admin() ) {
+			Editor\Panel::init();
+		}
 		Status\Diagnostics::register();
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
 			\WP_CLI::add_command( 'performant-a11y', Cli::class );
