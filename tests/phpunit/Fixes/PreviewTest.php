@@ -107,7 +107,7 @@ class PreviewTest extends WP_UnitTestCase {
 				'post_title'     => 'Open',
 			)
 		);
-		// As an administrator the form has no author, email or url fields, so strip the labels from what a visitor gets.
+		// Core builds author, email and url for every user, so strip their labels to give the preview changes to make.
 		$strip_fields   = static fn( array $fields ): array => array_map( static fn( $html ) => preg_replace( '#<label[^>]*>.*?</label>#s', '', $html ), $fields );
 		$strip_defaults = static fn( array $defaults ): array => array_merge( $defaults, array( 'comment_field' => preg_replace( '#<label[^>]*>.*?</label>#s', '', $defaults['comment_field'] ) ) );
 		add_filter( 'comment_form_default_fields', $strip_fields );
