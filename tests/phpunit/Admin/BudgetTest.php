@@ -128,45 +128,67 @@ class BudgetTest extends WP_UnitTestCase {
 	 */
 	public function test_archive_batches_take_8_queries_of_ours_and_500_rows(): void {
 		global $wpdb;
-		perfa11y_fixture_terms( 2000 );
-		$pages = Lifecycle::table( 'pages' );
-		$wpdb->query( "DELETE FROM {$pages}" );
-		update_option( 'show_on_front', 'posts' );
-		add_filter( 'perfa11y_max_pages', static fn() => 5000 );
-		do_action( 'rest_api_init' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's hook.
-		$this->rest( 'POST', '/scan', array( 'scope' => 'all' ) );
+		try {
+			perfa11y_fixture_terms( 2000 );
+			$this->clear_pages();
+			update_option( 'show_on_front', 'posts' );
+			add_filter( 'perfa11y_max_pages', static fn() => 5000 );
+			do_action( 'rest_api_init' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's hook.
+			$this->rest( 'POST', '/scan', array( 'scope' => 'all' ) );
 
-		$archive_calls = 0;
-		$rows          = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$pages}" );
-		for ( $i = 0; $i < 20; $i++ ) {
-			$posts_phase = empty( State::get()['posts_finished'] );
-			$ours        = 0;
-			$counter     = static function ( $sql ) use ( &$ours, $wpdb ) {
-				if ( str_contains( $sql, $wpdb->prefix . 'perfa11y_' ) || str_contains( $sql, 'GROUP BY' ) ) {
-					++$ours;
+			$pages         = Lifecycle::table( 'pages' );
+			$archive_calls = 0;
+			$rows          = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$pages}" );
+			for ( $i = 0; $i < 20; $i++ ) {
+				$posts_phase = empty( State::get()['posts_finished'] );
+				$ours        = 0;
+				$counter     = static function ( $sql ) use ( &$ours, $wpdb ) {
+					if ( str_contains( $sql, $wpdb->prefix . 'perfa11y_' ) || str_contains( $sql, 'GROUP BY' ) ) {
+						++$ours;
+					}
+					return $sql;
+				};
+				add_filter( 'query', $counter );
+				$data = $this->rest( 'POST', '/scan/step' )->get_data();
+				remove_filter( 'query', $counter );
+				$now = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$pages}" );
+				if ( ! $posts_phase ) {
+					++$archive_calls;
+					$this->assertLessThanOrEqual( 8, $ours, 'queries of ours in an archive call' );
+					$this->assertLessThanOrEqual( 500, $now - $rows, 'rows an archive call adds' );
 				}
-				return $sql;
-			};
-			add_filter( 'query', $counter );
-			$data = $this->rest( 'POST', '/scan/step' )->get_data();
-			remove_filter( 'query', $counter );
-			$now = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$pages}" );
-			if ( ! $posts_phase ) {
-				++$archive_calls;
-				$this->assertLessThanOrEqual( 8, $ours, 'queries of ours in an archive call' );
-				$this->assertLessThanOrEqual( 500, $now - $rows, 'rows an archive call adds' );
+				$rows = $now;
+				if ( 'scanning' === $data['phase'] ) {
+					break;
+				}
 			}
-			$rows = $now;
-			if ( 'scanning' === $data['phase'] ) {
-				break;
-			}
+			$this->assertSame( 'scanning', $data['phase'] );
+			$this->assertSame( 4, $archive_calls );
+			$this->assertSame( 2000, (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$pages} WHERE object_type = 'term'" ) );
+		} finally {
+			// No assertions here: a failure in the restore would replace the failure that stopped the test.
+			$this->restore_pages();
 		}
-		$this->assertSame( 'scanning', $data['phase'] );
-		$this->assertSame( 4, $archive_calls );
-		$this->assertSame( 2000, (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$pages} WHERE object_type = 'term'" ) );
+		// Checked after the restore, and only when the body passed, so it cannot hide a body failure.
+		$this->assertSame( 2000, (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Lifecycle::table( 'pages' ) ) );
+		$this->assertSame( 40000, (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Lifecycle::table( 'findings' ) ) );
+	}
 
+	/**
+	 * Empty the page rows and their findings. The findings go too: the raw delete skips Inventory's join.
+	 */
+	private function clear_pages(): void {
+		global $wpdb;
+		$wpdb->query( 'DELETE FROM ' . Lifecycle::table( 'findings' ) );
+		$wpdb->query( 'DELETE FROM ' . Lifecycle::table( 'pages' ) );
+	}
+
+	/**
+	 * Put back the 2,000 pages and 40,000 findings the class seeds.
+	 */
+	private function restore_pages(): void {
 		delete_option( State::OPTION );
-		$wpdb->query( "DELETE FROM {$pages}" );
+		$this->clear_pages();
 		perfa11y_fixture_seed_pages( 2000, 40000, 200 );
 	}
 
