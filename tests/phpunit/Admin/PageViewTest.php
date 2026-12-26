@@ -158,4 +158,31 @@ class PageViewTest extends WP_UnitTestCase {
 		remove_filter( 'query', $tally );
 		$this->assertLessThanOrEqual( 10, $count );
 	}
+
+	private function archive_row( string $type, string $subtype, int $object_id ): int {
+		global $wpdb;
+		$wpdb->insert(
+			Lifecycle::table( 'pages' ),
+			array(
+				'url_hash'       => md5( $type . $subtype . $object_id ),
+				'url'            => 'https://example.org/' . $subtype . '/',
+				'object_type'    => $type,
+				'object_subtype' => $subtype,
+				'object_id'      => $object_id,
+				'scan_status'    => 'ok',
+			)
+		);
+		return (int) $wpdb->insert_id;
+	}
+
+	public function test_a_term_row_heading_is_the_term_and_its_taxonomy(): void {
+		$term = self::factory()->category->create_and_get( array( 'name' => 'News' ) );
+		$html = $this->html( $this->archive_row( 'term', 'category', $term->term_id ) );
+		$this->assertStringContainsString( '<h2>News (Category)</h2>', $html );
+	}
+
+	public function test_an_archive_row_heading_is_the_archives_label(): void {
+		$html = $this->html( $this->archive_row( 'archive', 'post', 0 ) );
+		$this->assertStringContainsString( '<h2>' . get_post_type_object( 'post' )->labels->archives . '</h2>', $html );
+	}
 }

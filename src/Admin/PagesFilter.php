@@ -30,10 +30,14 @@ final class PagesFilter {
 		$pages = Lifecycle::table( 'pages' );
 		$finds = Lifecycle::table( 'findings' );
 		$rules = $wpdb->get_col( "SELECT DISTINCT rule FROM {$finds} WHERE ignored = 0 ORDER BY rule" );
-		$types = $wpdb->get_col( "SELECT DISTINCT object_subtype FROM {$pages} WHERE object_subtype <> '' ORDER BY object_subtype" );
+		$types = $wpdb->get_col( "SELECT DISTINCT object_subtype FROM {$pages} WHERE object_type = 'post' AND object_subtype <> '' ORDER BY object_subtype" );
 
 		$statuses = PageStatus::labels();
-		$kinds    = array( 'home' => __( 'Home', 'performant-accessibility-checker' ) ) + array_combine( (array) $types, (array) $types );
+		$kinds    = array( 'home' => __( 'Home', 'performant-accessibility-checker' ) ) + array_combine( (array) $types, (array) $types )
+			+ array(
+				'term'    => __( 'Term archive', 'performant-accessibility-checker' ),
+				'archive' => __( 'Post type archive', 'performant-accessibility-checker' ),
+			);
 		$rule_map = array_combine( (array) $rules, (array) $rules );
 
 		self::select( 'status', $current, __( 'All statuses', 'performant-accessibility-checker' ), $statuses );

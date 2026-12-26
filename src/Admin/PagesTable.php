@@ -40,7 +40,7 @@ final class PagesTable extends WP_List_Table {
 	private bool $any = false;
 
 	/**
-	 * Post titles by object id.
+	 * Titles of the rows shown, by row id.
 	 *
 	 * @var array<int,string>
 	 */
@@ -120,8 +120,10 @@ final class PagesTable extends WP_List_Table {
 		$type = $this->arg( 'post_type' );
 		if ( 'home' === $type ) {
 			$parts[] = 'is_home = 1';
+		} elseif ( in_array( $type, array( 'term', 'archive' ), true ) ) {
+			$parts[] = $wpdb->prepare( 'object_type = %s', $type );
 		} elseif ( '' !== $type ) {
-			$parts[] = $wpdb->prepare( 'object_subtype = %s', $type );
+			$parts[] = $wpdb->prepare( "object_type = 'post' AND object_subtype = %s", $type );
 		}
 		$width = $this->arg( 'width' );
 		if ( in_array( $width, array( '1280', '390' ), true ) ) {
@@ -162,22 +164,50 @@ final class PagesTable extends WP_List_Table {
 	}
 
 	/**
-	 * Titles of the posts shown, primed in one query.
+	 * Titles of the posts, terms and archives shown; posts and terms are primed in one query each.
 	 */
 	private function load_titles(): void {
-		$ids = array();
+		$posts = array();
+		$terms = array();
 		foreach ( $this->items as $row ) {
 			if ( 'post' === $row['object_type'] && (int) $row['object_id'] > 0 ) {
-				$ids[] = (int) $row['object_id'];
+				$posts[] = (int) $row['object_id'];
+			} elseif ( 'term' === $row['object_type'] && (int) $row['object_id'] > 0 ) {
+				$terms[] = (int) $row['object_id'];
 			}
 		}
-		if ( ! $ids ) {
-			return;
+		if ( $posts ) {
+			_prime_post_caches( $posts, false, false );
 		}
-		_prime_post_caches( $ids, false, false );
-		foreach ( $ids as $id ) {
-			$this->titles[ $id ] = get_the_title( $id );
+		if ( $terms ) {
+			_prime_term_caches( $terms, false );
 		}
+		foreach ( $this->items as $row ) {
+			$this->titles[ (int) $row['id'] ] = self::row_title( $row );
+		}
+	}
+
+	/**
+	 * The title of a row: the post's, "<term> (<taxonomy>)", or the archives label. Empty when it no longer exists.
+	 *
+	 * @param array<string,mixed> $row The row.
+	 */
+	public static function row_title( array $row ): string {
+		$id   = (int) $row['object_id'];
+		$type = (string) $row['object_type'];
+		if ( 'post' === $type && $id > 0 ) {
+			return get_the_title( $id );
+		}
+		if ( 'term' === $type && $id > 0 ) {
+			$term = get_term( $id, (string) $row['object_subtype'] );
+			$tax  = $term instanceof \WP_Term ? get_taxonomy( $term->taxonomy ) : null;
+			return $term instanceof \WP_Term && $tax ? sprintf( '%s (%s)', $term->name, $tax->labels->singular_name ) : '';
+		}
+		if ( 'archive' === $type ) {
+			$object = get_post_type_object( (string) $row['object_subtype'] );
+			return $object ? (string) $object->labels->archives : '';
+		}
+		return '';
 	}
 
 	/**
@@ -212,8 +242,7 @@ final class PagesTable extends WP_List_Table {
 	 * @param array<string,mixed> $item The row.
 	 */
 	protected function column_url( $item ): string {
-		$id    = (int) $item['object_id'];
-		$title = $item['is_home'] ? __( 'Home page', 'performant-accessibility-checker' ) : ( $this->titles[ $id ] ?? '' );
+		$title = $item['is_home'] ? __( 'Home page', 'performant-accessibility-checker' ) : ( $this->titles[ (int) $item['id'] ] ?? '' );
 		$out   = '<a href="' . esc_url( $item['url'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $item['url'] ) . '</a>';
 		if ( '' !== $title ) {
 			$out .= '<br><span class="perfa11y-title">' . esc_html( $title ) . '</span>';
