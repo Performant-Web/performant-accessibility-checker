@@ -398,28 +398,20 @@ class InventoryTest extends WP_UnitTestCase {
 		clean_post_cache( $two );
 		$this->run_scan( 'changed' );
 		$queued = $wpdb->get_results( "SELECT object_type, object_id FROM {$table} WHERE queued = 1 AND is_home = 0", ARRAY_A );
+		$rows   = array();
+		foreach ( $queued as $row ) {
+			$rows[] = array( $row['object_type'], (int) $row['object_id'] );
+		}
+		$expected = array(
+			array( 'post', $two ),
+			array( 'term', $a ),
+			array( 'term', $b ),
+		);
+		usort( $rows, static fn( $x, $y ) => array( $x[0], $x[1] ) <=> array( $y[0], $y[1] ) );
+		usort( $expected, static fn( $x, $y ) => array( $x[0], $x[1] ) <=> array( $y[0], $y[1] ) );
 
-		$this->assertContains(
-			array(
-				'object_type' => 'term',
-				'object_id'   => (string) $a,
-			),
-			$queued
-		);
-		$this->assertContains(
-			array(
-				'object_type' => 'term',
-				'object_id'   => (string) $b,
-			),
-			$queued
-		);
-		$this->assertNotContains(
-			array(
-				'object_type' => 'term',
-				'object_id'   => (string) $c,
-			),
-			$queued
-		);
+		$this->assertSame( $expected, $rows );
+		$this->assertSame( 1, (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} WHERE is_home = 1 AND queued = 1" ) );
 	}
 
 	public function test_saving_a_post_touches_neither_table(): void {
