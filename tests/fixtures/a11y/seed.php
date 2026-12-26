@@ -57,8 +57,21 @@ if ( ! function_exists( 'perfa11y_fixture_insert' ) ) {
 	 * @param int $findings    Finding rows; at most the number of rules per page.
 	 * @param int $attachments Image attachments, without files.
 	 * @param int $missing     How many of them lack alt text (the rest have some).
+	 * @param int $archives    How many of the page rows are `term` rows (category) instead of `post` rows.
 	 */
-	function perfa11y_fixture_seed( int $pages = 2000, int $findings = 40000, int $attachments = 20000, int $missing = 5000 ): void {
+	function perfa11y_fixture_seed( int $pages = 2000, int $findings = 40000, int $attachments = 20000, int $missing = 5000, int $archives = 0 ): void {
+		perfa11y_fixture_seed_pages( $pages, $findings, $archives );
+		perfa11y_fixture_seed_attachments( $attachments, $missing );
+	}
+
+	/**
+	 * Seed the page rows and their findings.
+	 *
+	 * @param int $pages    Page rows.
+	 * @param int $findings Finding rows.
+	 * @param int $archives How many of the page rows are `term` rows (category).
+	 */
+	function perfa11y_fixture_seed_pages( int $pages, int $findings, int $archives = 0 ): void {
 		global $wpdb;
 		Lifecycle::ensure_tables();
 		$rules = perfa11y_fixture_rules();
@@ -66,9 +79,19 @@ if ( ! function_exists( 'perfa11y_fixture_insert' ) ) {
 
 		perfa11y_fixture_insert(
 			Lifecycle::table( 'pages' ),
-			'url_hash, url, object_subtype, scan_status, issues, elements, worst',
+			'url_hash, url, object_type, object_subtype, scan_status, issues, elements, worst',
 			$pages,
-			static fn( int $n ): string => $wpdb->prepare( '(%s, %s, %s, %s, %d, %d, %d)', md5( PERFA11Y_FIXTURE_FLAG . $n ), PERFA11Y_FIXTURE_HOST . "p{$n}/", 'page', 'ok', $per, $per * 2, 1 + $n % 4 )
+			static fn( int $n ): string => $wpdb->prepare(
+				'(%s, %s, %s, %s, %s, %d, %d, %d)',
+				md5( PERFA11Y_FIXTURE_FLAG . $n ),
+				PERFA11Y_FIXTURE_HOST . "p{$n}/",
+				$n < $archives ? 'term' : 'post',
+				$n < $archives ? 'category' : 'page',
+				'ok',
+				$per,
+				$per * 2,
+				1 + $n % 4
+			)
 		);
 		$first = (int) $wpdb->get_var( 'SELECT MIN(id) FROM ' . Lifecycle::table( 'pages' ) . " WHERE url LIKE '" . PERFA11Y_FIXTURE_HOST . "%'" );
 		perfa11y_fixture_insert(
@@ -77,7 +100,16 @@ if ( ! function_exists( 'perfa11y_fixture_insert' ) ) {
 			$findings,
 			static fn( int $n ): string => $wpdb->prepare( '(%d, %s, %s, %d, %d, %s)', $first + intdiv( $n, $per ), $rules[ ( intdiv( $n, $per ) + $n % $per ) % count( $rules ) ], 'issue', 1 + $n % 4, 2, '[]' )
 		);
+	}
 
+	/**
+	 * Seed image attachments (no files) and their alt text.
+	 *
+	 * @param int $attachments Image attachments.
+	 * @param int $missing     How many of them lack alt text.
+	 */
+	function perfa11y_fixture_seed_attachments( int $attachments, int $missing ): void {
+		global $wpdb;
 		perfa11y_fixture_insert(
 			$wpdb->posts,
 			'post_author, post_date, post_date_gmt, post_modified, post_modified_gmt, post_content, post_title, post_excerpt, post_status, comment_status, ping_status, post_name, to_ping, pinged, post_content_filtered, post_type, post_mime_type, guid',
@@ -104,10 +136,62 @@ if ( ! function_exists( 'perfa11y_fixture_insert' ) ) {
 	}
 
 	/**
+	 * Seed category terms, each holding one published fixture post (SPEC §10, the archive batches).
+	 * Posts are marked by `post_name` prefix, terms by `slug` prefix.
+	 *
+	 * @param int $terms How many terms.
+	 */
+	function perfa11y_fixture_terms( int $terms = 2000 ): void {
+		global $wpdb;
+		$prefix = PERFA11Y_FIXTURE_FLAG . '-term-';
+		perfa11y_fixture_insert(
+			$wpdb->terms,
+			'name, slug, term_group',
+			$terms,
+			static fn( int $n ): string => $wpdb->prepare( '(%s, %s, 0)', "Fixture term {$n}", $prefix . $n )
+		);
+		$term_ids = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT term_id FROM {$wpdb->terms} WHERE slug LIKE %s ORDER BY term_id", $wpdb->esc_like( $prefix ) . '%' ) ) );
+		perfa11y_fixture_insert(
+			$wpdb->term_taxonomy,
+			'term_id, taxonomy, description, parent, count',
+			count( $term_ids ),
+			static fn( int $n ): string => $wpdb->prepare( "(%d, 'category', '', 0, 1)", $term_ids[ $n ] )
+		);
+		perfa11y_fixture_insert(
+			$wpdb->posts,
+			'post_author, post_date, post_date_gmt, post_modified, post_modified_gmt, post_content, post_title, post_excerpt, post_status, comment_status, ping_status, post_name, to_ping, pinged, post_content_filtered, post_type, guid',
+			$terms,
+			static fn( int $n ): string => $wpdb->prepare(
+				"(1, %s, %s, %s, %s, '', %s, '', 'publish', 'closed', 'closed', %s, '', '', '', 'post', %s)",
+				gmdate( 'Y-m-d H:i:s', 1600000000 + $n * 60 ),
+				gmdate( 'Y-m-d H:i:s', 1600000000 + $n * 60 ),
+				gmdate( 'Y-m-d H:i:s', 1600000000 + $n * 60 ),
+				gmdate( 'Y-m-d H:i:s', 1600000000 + $n * 60 ),
+				"Fixture term post {$n}",
+				$prefix . $n,
+				PERFA11Y_FIXTURE_HOST . "term-post-{$n}"
+			)
+		);
+		$post_ids = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_name LIKE %s ORDER BY ID", $wpdb->esc_like( $prefix ) . '%' ) ) );
+		$tt_ids   = array_map( 'intval', $wpdb->get_col( "SELECT tt.term_taxonomy_id FROM {$wpdb->term_taxonomy} tt JOIN {$wpdb->terms} t ON t.term_id = tt.term_id WHERE t.slug LIKE '" . esc_sql( $wpdb->esc_like( $prefix ) ) . "%' ORDER BY tt.term_id" ) );
+		perfa11y_fixture_insert(
+			$wpdb->term_relationships,
+			'object_id, term_taxonomy_id',
+			count( $post_ids ),
+			static fn( int $n ): string => $wpdb->prepare( '(%d, %d)', $post_ids[ $n ], $tt_ids[ $n ] )
+		);
+	}
+
+	/**
 	 * Remove everything the seed made.
 	 */
 	function perfa11y_fixture_clear(): void {
 		global $wpdb;
+		$like = $wpdb->esc_like( PERFA11Y_FIXTURE_FLAG . '-term-' ) . '%';
+		$wpdb->query( $wpdb->prepare( "DELETE r FROM {$wpdb->term_relationships} r JOIN {$wpdb->posts} p ON p.ID = r.object_id WHERE p.post_name LIKE %s", $like ) );
+		$wpdb->query( $wpdb->prepare( "DELETE tt FROM {$wpdb->term_taxonomy} tt JOIN {$wpdb->terms} t ON t.term_id = tt.term_id WHERE t.slug LIKE %s", $like ) );
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->terms} WHERE slug LIKE %s", $like ) );
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->posts} WHERE post_name LIKE %s", $like ) );
 		$wpdb->query( 'DELETE FROM ' . Lifecycle::table( 'findings' ) );
 		$wpdb->query( 'DELETE FROM ' . Lifecycle::table( 'pages' ) . " WHERE url LIKE '" . PERFA11Y_FIXTURE_HOST . "%'" );
 		$wpdb->query( "DELETE m FROM {$wpdb->postmeta} m JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE p.guid LIKE '" . PERFA11Y_FIXTURE_HOST . "image-%'" );

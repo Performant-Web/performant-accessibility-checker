@@ -11,7 +11,11 @@ use Performant\AccessibilityChecker\Admin\AltTextTab;
 use Performant\AccessibilityChecker\Admin\IssuesTab;
 use Performant\AccessibilityChecker\Admin\PagesTable;
 use Performant\AccessibilityChecker\Lifecycle;
+use Performant\AccessibilityChecker\Scan\State;
+use WP_REST_Request;
 use WP_UnitTestCase;
+
+// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
 
 require_once dirname( __DIR__, 2 ) . '/fixtures/a11y/seed.php';
 
@@ -29,11 +33,15 @@ class BudgetTest extends WP_UnitTestCase {
 		remove_filter( 'query', array( new self(), '_create_temporary_tables' ) );
 		Lifecycle::ensure_tables();
 		perfa11y_fixture_clear();
-		perfa11y_fixture_seed();
+		perfa11y_fixture_seed( 2000, 40000, 20000, 5000, 200 );
 	}
 
 	public static function wpTearDownAfterClass() {
+		global $wpdb;
 		perfa11y_fixture_clear();
+		self::assertSame( 0, (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE guid LIKE '" . PERFA11Y_FIXTURE_HOST . "%'" ), 'no fixture post is left' );
+		self::assertSame( 0, (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->terms} WHERE slug LIKE 'perfa11y-fixture%'" ), 'no fixture term is left' );
+		self::assertSame( 0, (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Lifecycle::table( 'pages' ) . " WHERE url LIKE '" . PERFA11Y_FIXTURE_HOST . "%'" ), 'no fixture row is left' );
 	}
 
 	public function set_up() {
@@ -112,5 +120,61 @@ class BudgetTest extends WP_UnitTestCase {
 		$this->assertSame( 50, substr_count( $html, 'data-name=' ) );
 		$this->assertStringContainsString( '(5000)', $html );
 		$this->assert_time( $ms, 500 );
+	}
+
+	/**
+	 * Run the inventory on 2,000 term archives through the route; every archive call is judged.
+	 * The scan drops the rows it did not see, so the page rows are seeded again afterwards.
+	 */
+	public function test_archive_batches_take_8_queries_of_ours_and_500_rows(): void {
+		global $wpdb;
+		perfa11y_fixture_terms( 2000 );
+		$pages = Lifecycle::table( 'pages' );
+		$wpdb->query( "DELETE FROM {$pages}" );
+		update_option( 'show_on_front', 'posts' );
+		add_filter( 'perfa11y_max_pages', static fn() => 5000 );
+		do_action( 'rest_api_init' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's hook.
+		$this->rest( 'POST', '/scan', array( 'scope' => 'all' ) );
+
+		$archive_calls = 0;
+		$rows          = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$pages}" );
+		for ( $i = 0; $i < 20; $i++ ) {
+			$posts_phase = empty( State::get()['posts_finished'] );
+			$ours        = 0;
+			$counter     = static function ( $sql ) use ( &$ours, $wpdb ) {
+				if ( str_contains( $sql, $wpdb->prefix . 'perfa11y_' ) || str_contains( $sql, 'GROUP BY' ) ) {
+					++$ours;
+				}
+				return $sql;
+			};
+			add_filter( 'query', $counter );
+			$data = $this->rest( 'POST', '/scan/step' )->get_data();
+			remove_filter( 'query', $counter );
+			$now = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$pages}" );
+			if ( ! $posts_phase ) {
+				++$archive_calls;
+				$this->assertLessThanOrEqual( 8, $ours, 'queries of ours in an archive call' );
+				$this->assertLessThanOrEqual( 500, $now - $rows, 'rows an archive call adds' );
+			}
+			$rows = $now;
+			if ( 'scanning' === $data['phase'] ) {
+				break;
+			}
+		}
+		$this->assertSame( 'scanning', $data['phase'] );
+		$this->assertSame( 4, $archive_calls );
+		$this->assertSame( 2000, (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$pages} WHERE object_type = 'term'" ) );
+
+		delete_option( State::OPTION );
+		$wpdb->query( "DELETE FROM {$pages}" );
+		perfa11y_fixture_seed_pages( 2000, 40000, 200 );
+	}
+
+	private function rest( string $method, string $route, array $params = array() ) {
+		$request = new WP_REST_Request( $method, '/performant-a11y/v1' . $route );
+		foreach ( $params as $k => $v ) {
+			$request->set_param( $k, $v );
+		}
+		return rest_do_request( $request );
 	}
 }
