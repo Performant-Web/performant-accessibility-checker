@@ -307,7 +307,7 @@ check_budget() {
 			echo "$rows" | awk -F, "NR > 1 { s += \$2 } END { print s + 0 }"
 		}
 		lower() { a=$(queries); b=$(queries); [ "$a" -le "$b" ] && echo "$a" || echo "$b"; }
-		hooks() { w profile hook --all --spotlight --fields=callback,location,query_count --format=csv >&2; }
+		hooks() { w profile hook --all --spotlight --fields=callback,location,query_count --format=csv >&2 || true; }
 		as=action_scheduler_migration_status
 		had=0; start=$(w option get $as 2>/dev/null) && had=1
 		restore() {
