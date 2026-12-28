@@ -313,6 +313,7 @@ check_budget() {
 		restore() {
 			w plugin activate performant-accessibility-checker $net --quiet
 			if [ "$had" = 1 ]; then w option update $as "$start" --quiet; else w option delete $as --quiet >/dev/null 2>&1 || true; fi
+			echo "restored $as: $(w option get $as 2>/dev/null || echo absent)" >&2
 		}
 		trap restore EXIT
 		settle() { w option update $as complete --quiet; w cron event run --due-now --quiet >/dev/null 2>&1 || true; queries >/dev/null; }
