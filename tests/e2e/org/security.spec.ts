@@ -111,7 +111,8 @@ test.describe( 'Org pain suite: our entry points', () => {
 
 	test( 'refuse the attachment query to a visitor and to a subscriber', async ( { browser, baseURL, playwright } ) => {
 		const query = { action: 'query-attachments', 'query[s]': 'x', 'query[posts_per_page]': '5' };
-		const anonymous = await playwright.request.newContext( { baseURL } );
+		// admin-ajax reads the login cookie itself, so this context must not inherit the administrator's.
+		const anonymous = await playwright.request.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
 		const anon = await anonymous.post( '/wp-admin/admin-ajax.php', { form: query } );
 		expect( anon.status(), 'query-attachments logged out' ).toBe( 400 );
 		expect( await anon.text(), 'query-attachments logged out returns no data' ).toBe( '0' );
