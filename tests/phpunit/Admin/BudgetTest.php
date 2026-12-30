@@ -46,6 +46,7 @@ class BudgetTest extends WP_UnitTestCase {
 
 	public function set_up() {
 		parent::set_up();
+		add_filter( 'perfa11y_author_archives', '__return_false' ); // Author archives have their own test.
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 	}
 

@@ -183,6 +183,8 @@ class PagesFilterTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'value="post"', $html );
 		$this->assertStringContainsString( 'value="term"', $html );
 		$this->assertStringContainsString( 'value="archive"', $html );
+		$this->assertStringContainsString( 'value="author"', $html );
+		$this->assertStringContainsString( 'Author archive', $html );
 		$this->assertStringNotContainsString( 'value="category"', $html );
 		$this->assertStringNotContainsString( 'value="book"', $html );
 	}

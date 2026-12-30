@@ -58,6 +58,9 @@ final class Rows {
 		if ( 1 === (int) $row['is_home'] ) {
 			return 'home';
 		}
+		if ( 'author' === $row['object_type'] ) {
+			return 'author';
+		}
 		$subtype = (string) $row['object_subtype'];
 		return 'archive' === $row['object_type'] ? 'archive:' . $subtype : $subtype;
 	}
