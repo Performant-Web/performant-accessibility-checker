@@ -7,7 +7,6 @@
 
 namespace Performant\AccessibilityChecker\Admin;
 
-use Performant\AccessibilityChecker\Fixes\PageFixes;
 use Performant\AccessibilityChecker\Fixes\Registry;
 
 /**
@@ -16,15 +15,12 @@ use Performant\AccessibilityChecker\Fixes\Registry;
 final class FixesTab {
 
 	/**
-	 * Print the tab: the F6 card first, then the six of F8 in SPEC's order.
+	 * Print the tab: the F6 card first, then the F8 fixes, then the two page-wide fixes of F13 (Registry order).
 	 */
 	public static function render(): void {
 		$open = self::previewing();
 		echo '<div class="perfa11y-fixes">';
 		foreach ( array_keys( Registry::FIXES ) as $slug ) {
-			if ( PageFixes::class === Registry::FIXES[ $slug ] ) {
-				continue; // Cards for the page-wide fixes come with their previews (F13, next issue).
-			}
 			FixCard::render( $slug, $slug === $open );
 		}
 		echo '</div>';

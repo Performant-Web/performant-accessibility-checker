@@ -9,6 +9,7 @@ namespace Performant\AccessibilityChecker\Admin;
 
 use Performant\AccessibilityChecker\Fixes\AltFromLibrary;
 use Performant\AccessibilityChecker\Fixes\ContentFixes;
+use Performant\AccessibilityChecker\Fixes\PageFixes;
 use Performant\AccessibilityChecker\Fixes\Preview;
 use Performant\AccessibilityChecker\Fixes\Registry;
 
@@ -34,7 +35,9 @@ final class FixCard {
 			echo self::button( $slug, false ); // phpcs:ignore WordPress.Security.EscapeOutput -- Built with esc_attr and esc_html.
 			echo '</p><p>' . esc_html__( 'If the site uses a page cache, clear it to see the change.', 'performant-accessibility-checker' ) . '</p>';
 		}
-		if ( $open ) {
+		if ( self::needs_69( $slug ) ) {
+			echo '<p>' . esc_html__( 'Needs WordPress 6.9.', 'performant-accessibility-checker' ) . '</p>';
+		} elseif ( $open ) {
 			self::panel( $slug, $on );
 		} else {
 			$url = add_query_arg(
@@ -77,8 +80,19 @@ final class FixCard {
 			'search-label'         => __( 'Label the search field', 'performant-accessibility-checker' ),
 			'comment-labels'       => __( "Label the comment form's fields", 'performant-accessibility-checker' ),
 			'read-more-title'      => __( 'Name the post in "read more" links', 'performant-accessibility-checker' ),
+			'lang-dir'             => __( "Add the page's language", 'performant-accessibility-checker' ),
+			'scalable-viewport'    => __( 'Let visitors zoom the page', 'performant-accessibility-checker' ),
 		);
 		return $names[ $slug ] ?? $slug;
+	}
+
+	/**
+	 * Whether a page-wide fix is listed but this WordPress cannot run it (before 6.9).
+	 *
+	 * @param string $slug Fix slug.
+	 */
+	private static function needs_69( string $slug ): bool {
+		return PageFixes::class === Registry::FIXES[ $slug ] && ! PageFixes::available();
 	}
 
 	/**
@@ -95,6 +109,8 @@ final class FixCard {
 			'search-label'         => __( "While this fix is on, the search form gets a label for its field if the theme's form has none.", 'performant-accessibility-checker' ),
 			'comment-labels'       => __( "While this fix is on, the comment form's fields get a label each if the theme's form has none.", 'performant-accessibility-checker' ),
 			'read-more-title'      => __( 'While this fix is on, a "read more" link says which post it belongs to.', 'performant-accessibility-checker' ),
+			'lang-dir'             => __( "While this fix is on, a page whose theme leaves out the language gets the site's language (and right-to-left direction where the site's language needs it) as the page is sent.", 'performant-accessibility-checker' ),
+			'scalable-viewport'    => __( 'While this fix is on, a viewport tag that stops visitors from zooming loses those settings as the page is sent.', 'performant-accessibility-checker' ),
 		);
 		return $about[ $slug ] ?? '';
 	}
@@ -109,6 +125,11 @@ final class FixCard {
 		echo '<div class="perfa11y-preview"><h3>' . esc_html__( 'Preview', 'performant-accessibility-checker' ) . '</h3>';
 		if ( self::FIRST === $slug ) {
 			self::alt_panel( $on );
+			echo '</div>';
+			return;
+		}
+		if ( PageFixes::class === Registry::FIXES[ $slug ] ) {
+			self::page_panel( $slug, $on );
 			echo '</div>';
 			return;
 		}
@@ -166,6 +187,51 @@ final class FixCard {
 			$title = '' === $row['title'] ? __( '(no title)', 'performant-accessibility-checker' ) : $row['title'];
 			$link  = $row['post_id'] ? get_edit_post_link( $row['post_id'], 'raw' ) : '';
 			echo '<tr><td>' . ( $link ? '<a href="' . esc_url( $link ) . '">' . esc_html( $title ) . '</a>' : esc_html( $title ) ) . '</td>';
+			echo '<td><code>' . esc_html( $row['before'] ) . '</code></td><td><code>' . esc_html( $row['after'] ) . '</code></td></tr>';
+		}
+		echo '</tbody></table>';
+	}
+
+	/**
+	 * The panel of a page-wide fix: what the stored findings would change, with Switch on when there is something.
+	 *
+	 * @param string $slug Fix slug.
+	 * @param bool   $on   Whether the fix is on.
+	 */
+	private static function page_panel( string $slug, bool $on ): void {
+		$preview = Preview::for( $slug );
+		$changes = (int) $preview['changes'];
+		if ( 0 === $changes ) {
+			echo '<p>' . esc_html( (string) ( $preview['message'] ?? __( 'None of the scanned pages has a tag this fix would change.', 'performant-accessibility-checker' ) ) ) . '</p>';
+			return;
+		}
+		/* translators: %d: number of pages. */
+		$line = sprintf( _n( '%d page would change', '%d pages would change', $changes, 'performant-accessibility-checker' ), $changes );
+		echo '<p>' . esc_html( $line ) . '</p>';
+		self::page_examples( $preview['examples'] );
+		if ( ! $on ) {
+			echo '<p>' . self::button( $slug, true ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput -- Built with esc_attr and esc_html.
+		}
+	}
+
+	/**
+	 * The examples of a page-wide fix: the page, linked to its findings, and before and after as text.
+	 *
+	 * @param array<int,array{page_id:int,url:string,title:string,before:string,after:string}> $examples The examples.
+	 */
+	private static function page_examples( array $examples ): void {
+		echo '<table class="widefat striped"><thead><tr><th>' . esc_html__( 'Page', 'performant-accessibility-checker' ) . '</th><th>' . esc_html__( 'Before', 'performant-accessibility-checker' ) . '</th><th>' . esc_html__( 'After', 'performant-accessibility-checker' ) . '</th></tr></thead><tbody>';
+		foreach ( $examples as $row ) {
+			$link = add_query_arg(
+				array(
+					'page' => Screen::SLUG,
+					'tab'  => 'pages',
+					'view' => 'page',
+					'id'   => $row['page_id'],
+				),
+				admin_url( 'tools.php' )
+			);
+			echo '<tr><td><a href="' . esc_url( $link ) . '">' . esc_html( $row['title'] ) . '</a></td>';
 			echo '<td><code>' . esc_html( $row['before'] ) . '</code></td><td><code>' . esc_html( $row['after'] ) . '</code></td></tr>';
 		}
 		echo '</tbody></table>';
