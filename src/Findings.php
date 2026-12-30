@@ -212,7 +212,7 @@ final class Findings {
 		$table = Lifecycle::table( 'findings' );
 		$rows  = (array) $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT id, rule, kind, impact, elements, samples, ignored FROM {$table} WHERE page_id = %d
+				"SELECT id, page_id, rule, kind, impact, elements, samples, ignored FROM {$table} WHERE page_id = %d
 				ORDER BY ignored ASC, kind = 'review' ASC, impact DESC, rule ASC",
 				$page_id
 			),
@@ -223,6 +223,7 @@ final class Findings {
 			$samples = json_decode( (string) $row['samples'], true );
 			$out[]   = array(
 				'id'       => (int) $row['id'],
+				'page_id'  => (int) $row['page_id'],
 				'rule'     => (string) $row['rule'],
 				'kind'     => (string) $row['kind'],
 				'impact'   => (int) $row['impact'],

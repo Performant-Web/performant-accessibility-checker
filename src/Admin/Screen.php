@@ -136,6 +136,9 @@ final class Screen {
 				'keepError' => __( 'The setting was not saved: {1}', 'performant-accessibility-checker' ),
 				'copied'    => __( 'Copied.', 'performant-accessibility-checker' ),
 				'copyKeys'  => __( 'Press Ctrl+C (Cmd+C on a Mac) to copy.', 'performant-accessibility-checker' ),
+				'note'      => __( 'Note', 'performant-accessibility-checker' ),
+				'saveNote'  => __( 'Save note', 'performant-accessibility-checker' ),
+				'cancel'    => __( 'Cancel', 'performant-accessibility-checker' ),
 				'altError'  => __( 'The change was not saved: {1}', 'performant-accessibility-checker' ),
 			),
 		);

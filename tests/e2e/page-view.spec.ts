@@ -4,7 +4,7 @@ import { accessibilityLab } from './utils/lab';
 
 // F4 the page view, after a scan of the accessibility lab.
 const SCREEN = 'page=performant-accessibility-checker&tab=pages';
-const RESET = 'eval \'global $wpdb; $wpdb->query( "DELETE FROM {$wpdb->prefix}perfa11y_pages" ); $wpdb->query( "DELETE FROM {$wpdb->prefix}perfa11y_findings" ); delete_option( "perfa11y_state" ); delete_option( "perfa11y_ignored_rules" );\'';
+const RESET = 'eval \'global $wpdb; $wpdb->query( "DELETE FROM {$wpdb->prefix}perfa11y_pages" ); $wpdb->query( "DELETE FROM {$wpdb->prefix}perfa11y_findings" ); delete_option( "perfa11y_state" ); delete_option( "perfa11y_ignored_rules" ); delete_option( "perfa11y_ignore_notes" );\'';
 
 test.describe( 'F4 the page view', () => {
 	test.describe.configure( { timeout: 300_000 } );
@@ -55,6 +55,17 @@ test.describe( 'F4 the page view', () => {
 		await row().hover();
 		await row().getByRole( 'link', { name: 'View findings' } ).click();
 		await page.getByText( 'Ignored (1)' ).click();
+		await open.getByRole( 'button', { name: 'Add note' } ).click();
+		await expect( page.getByLabel( 'Note', { exact: true } ) ).toBeFocused();
+		await page.getByLabel( 'Note', { exact: true } ).fill( 'Theme bug, reported' );
+		await page.getByRole( 'button', { name: 'Save note' } ).click();
+		await page.getByText( 'Ignored (1)' ).click();
+		await expect( open.getByText( /Note: Theme bug, reported — .+, / ) ).toBeVisible();
+		await open.getByRole( 'button', { name: 'Edit note' } ).click();
+		await page.getByLabel( 'Note', { exact: true } ).fill( '' );
+		await page.getByRole( 'button', { name: 'Save note' } ).click();
+		await page.getByText( 'Ignored (1)' ).click();
+		await expect( open.getByText( /^Note: / ) ).toHaveCount( 0 );
 		await open.getByRole( 'button', { name: 'Stop ignoring' } ).click();
 		await expect( page.getByText( 'Ignored (1)' ) ).toHaveCount( 0 );
 		expect( await rules() ).toHaveLength( 6 );

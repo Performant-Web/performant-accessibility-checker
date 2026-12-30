@@ -30,6 +30,7 @@ class PageViewTest extends WP_UnitTestCase {
 		$this->clear();
 		$_GET = array();
 		delete_option( 'perfa11y_ignored_rules' );
+		delete_option( 'perfa11y_ignore_notes' );
 		parent::tear_down();
 	}
 
@@ -138,6 +139,53 @@ class PageViewTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Ignored everywhere', $html );
 		$this->assertSame( 1, substr_count( $html, 'perfa11y-ignore-finding' ) );
 		$this->assertStringContainsString( 'Stop ignoring', $html );
+	}
+
+	/**
+	 * Store a note for a key.
+	 *
+	 * @param string $key  The key.
+	 * @param string $note The note.
+	 * @param int    $user The author's id.
+	 */
+	private function note( string $key, string $note, int $user ): void {
+		$notes = array(
+			$key => array(
+				'note' => $note,
+				'user' => $user,
+				'time' => time(),
+			),
+		);
+		update_option( 'perfa11y_ignore_notes', $notes, false );
+	}
+
+	public function test_an_ignored_finding_shows_its_note_escaped_and_a_button(): void {
+		$user = self::factory()->user->create( array( 'display_name' => 'Ada Admin' ) );
+		$page = $this->page();
+		$this->finding( $page, 'label', 'issue', 2, 1 );
+		$this->note( 'finding:' . $page . ':label:issue', '<b>x</b> Theme bug, reported', $user );
+		$html = $this->html( $page );
+		$this->assertStringContainsString( 'Note: &lt;b&gt;x&lt;/b&gt; Theme bug, reported — Ada Admin, ' . wp_date( get_option( 'date_format' ) ), $html );
+		$this->assertStringNotContainsString( '<b>x</b>', $html );
+		$this->assertStringContainsString( 'Edit note', $html );
+	}
+
+	public function test_a_finding_without_a_note_has_only_add_note(): void {
+		$page = $this->page();
+		$this->finding( $page, 'label', 'issue', 2, 1 );
+		$html = $this->html( $page );
+		$this->assertStringContainsString( 'Add note', $html );
+		$this->assertStringNotContainsString( 'Note:', $html );
+	}
+
+	public function test_a_rule_ignored_everywhere_shows_the_rules_note_and_no_note_button(): void {
+		update_option( 'perfa11y_ignored_rules', array( 'label' ) );
+		$this->note( 'rule:label', 'Whole site', 999999 );
+		$page = $this->page();
+		$this->finding( $page, 'label', 'issue', 2, 1 );
+		$html = $this->html( $page );
+		$this->assertStringContainsString( 'Note: Whole site — a deleted user, ', $html );
+		$this->assertStringNotContainsString( 'perfa11y-note-button', $html );
 	}
 
 	public function test_an_unknown_id(): void {

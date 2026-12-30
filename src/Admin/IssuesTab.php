@@ -12,6 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 use Performant\AccessibilityChecker\Findings;
+use Performant\AccessibilityChecker\IgnoreNotes;
 use Performant\AccessibilityChecker\Lifecycle;
 use Performant\AccessibilityChecker\Rules;
 use Performant\AccessibilityChecker\Scan\State;
@@ -82,6 +83,7 @@ final class IssuesTab {
 			return;
 		}
 		$everywhere = Findings::ignored_rules();
+		NoteLine::prime( array_map( array( IgnoreNotes::class, 'rule_key' ), $everywhere ) );
 		if ( $issues ) {
 			self::section( 'issue', __( 'Ignored issues', 'performant-accessibility-checker' ), $issues, $everywhere );
 		}
@@ -131,7 +133,12 @@ final class IssuesTab {
 		if ( null !== $fix ) {
 			echo '<p class="perfa11y-fix"><strong>' . esc_html__( 'How to fix:', 'performant-accessibility-checker' ) . '</strong> ' . esc_html( $fix ) . '</p>';
 		}
-		echo '<p class="perfa11y-line-actions">' . self::actions( $line, $title, $everywhere ) . '</p></td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+		echo '<p class="perfa11y-line-actions">' . self::actions( $line, $title, $everywhere ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+		if ( null !== $everywhere && in_array( $rule, $everywhere, true ) ) {
+			$key = IgnoreNotes::rule_key( $rule );
+			echo '<p class="perfa11y-note-line">' . trim( NoteLine::line( $key ) . ' ' . NoteLine::button( $key, array( 'rule' => $rule ), $title ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+		}
+		echo '</td>';
 		echo '<td>' . esc_html( Rules::impact_label( $line['impact'] ) ) . '</td>';
 		echo '<td>' . esc_html( Rules::wcag_label( $rule ) ) . '</td>';
 		echo '<td class="num">' . esc_html( number_format_i18n( $line['pages'] ) ) . '</td>';

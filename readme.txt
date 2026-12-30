@@ -89,6 +89,7 @@ Press Copy diagnostics at the foot of Tools → Accessibility Checker and paste 
 == Changelog ==
 
 = 0.1.0 =
+* Ignored findings and rules can have a note: the Ignored lists show it with who wrote it and when, and an "Add note" or "Edit note" button. Ignoring itself still takes one press.
 * The block editor has an "Accessibility Checker" panel in the document sidebar with the same content, loaded when you first open it and refreshed after each save.
 * The media library's list view has an "Alt text" column (the alt text, Missing with a link to the Alt text tab, Decorative, or a dash for files that are not images), and its search also matches alt text. The grid view and the media modal search alt text too.
 * The classic editor shows an "Accessibility Checker" box under the content: the page's last scan, "Scan this page", and the images in the post without alt text.
