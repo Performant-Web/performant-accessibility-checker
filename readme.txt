@@ -1,4 +1,5 @@
 === Performant Accessibility Checker ===
+Contributors: performantweb
 Tags: accessibility, wcag, a11y, alt text, axe
 Requires at least: 6.8
 Tested up to: 7.2
