@@ -26,6 +26,7 @@ const REST: string[] = [
 	'/performant-a11y/v1/findings/ignore',
 	'/performant-a11y/v1/rules/ignore',
 	'/performant-a11y/v1/settings',
+	'/performant-a11y/v1/ignore-note',
 	'/performant-a11y/v1/status',
 ];
 // Routes with a pattern are probed through one concrete path where one exists.
@@ -34,7 +35,10 @@ const CONCRETE: Record< string, string > = {
 };
 const probed = (): string[] =>
 	REST.map( ( route ) => CONCRETE[ route ] ?? route ).filter( ( route ) => route !== '/performant-a11y/v1' && ! route.includes( '(?P<' ) );
-const AJAX: string[] = [];
+// Not ours to register: MediaColumns hooks core's own query-attachments action (priority 0) to add the
+// alt-text search to the grid view and the media modal (#177). It only adds query filters and writes
+// nothing; core's handler refuses a user without upload_files and checks no nonce, since it only reads.
+const AJAX: string[] = [ 'wp_ajax_query-attachments' ];
 const ADMIN_POST: string[] = [];
 
 type Probe = { ajax: string[]; admin_post: string[]; rest: string[]; nonce: string };
@@ -64,7 +68,7 @@ test.describe( 'Org pain suite: our entry points', () => {
 		} ) );
 		const anonymous = await playwright.request.newContext( { baseURL } );
 		for ( const { route, method } of calls ) {
-			const options = { data: { scope: 'all', id: 1, alt: 'x', ids: [ 1 ], on: true, rule: 'x', keep_data: true, fix: 'alt-from-library' } };
+			const options = { data: { scope: 'all', id: 1, alt: 'x', ids: [ 1 ], on: true, rule: 'x', keep_data: true, fix: 'alt-from-library', note: 'x' } };
 			const anon = await anonymous.fetch( rest( route ), { method, ...options } );
 			expect( anon.status(), `${ method } ${ route } logged out` ).toBe( 401 );
 			// The administrator's cookie without X-WP-Nonce runs as logged out.
@@ -94,7 +98,7 @@ test.describe( 'Org pain suite: our entry points', () => {
 			const calls = probed();
 			for ( const route of calls ) {
 				const method = route.endsWith( '/status' ) || route.endsWith( '/preview' ) ? 'GET' : 'POST';
-				const data = { scope: 'all', id: 1, alt: 'x', ids: [ 1 ], on: true, rule: 'x', keep_data: true, fix: 'alt-from-library' };
+				const data = { scope: 'all', id: 1, alt: 'x', ids: [ 1 ], on: true, rule: 'x', keep_data: true, fix: 'alt-from-library', note: 'x' };
 				const response = await page.request.fetch( `/?rest_route=${ encodeURIComponent( route ) }`, { method, headers: { 'X-WP-Nonce': nonce }, data } );
 				expect( response.status(), `${ method } ${ route } as a subscriber with a valid nonce` ).toBe( 403 );
 			}
@@ -103,5 +107,30 @@ test.describe( 'Org pain suite: our entry points', () => {
 			wpCli( 'user delete e2e-sec-sub --yes' );
 		}
 		expect( stored() ).toBe( before );
+	} );
+
+	test( 'refuse the attachment query to a visitor and to a subscriber', async ( { browser, baseURL, playwright } ) => {
+		const query = { action: 'query-attachments', 'query[s]': 'x', 'query[posts_per_page]': '5' };
+		// admin-ajax reads the login cookie itself, so this context must not inherit the administrator's.
+		const anonymous = await playwright.request.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
+		const anon = await anonymous.post( '/wp-admin/admin-ajax.php', { form: query } );
+		expect( anon.status(), 'query-attachments logged out' ).toBe( 400 );
+		expect( await anon.text(), 'query-attachments logged out returns no data' ).toBe( '0' );
+		await anonymous.dispose();
+
+		wpCli( 'user delete e2e-sec-sub --yes' );
+		wpCli( 'user create e2e-sec-sub e2e-sec-sub@example.com --role=subscriber --user_pass=e2e-sec-sub-pass' );
+		const context = await browser.newContext( { storageState: { cookies: [], origins: [] }, baseURL } );
+		try {
+			const page = await context.newPage();
+			await submitLoginForm( page, 'e2e-sec-sub', 'e2e-sec-sub-pass' );
+			const response = await page.request.post( '/wp-admin/admin-ajax.php', { form: query } );
+			const body = await response.json();
+			expect( body.success, 'query-attachments as a subscriber is refused' ).toBe( false );
+			expect( body.data ?? null, 'and returns no attachments' ).not.toBeInstanceOf( Array );
+		} finally {
+			await context.close();
+			wpCli( 'user delete e2e-sec-sub --yes' );
+		}
 	} );
 } );
