@@ -72,4 +72,31 @@ test.describe( 'F4 the page view', () => {
 		await page.getByRole( 'link', { name: 'Back to pages' } ).click();
 		await expect( row().locator( 'td.issues' ) ).toHaveText( '6' );
 	} );
+	test( 'Show on page outlines the samples in a frame and stores nothing', async ( { admin, page } ) => {
+		await admin.visitAdminPage( 'tools.php', SCREEN );
+		await page.getByRole( 'button', { name: 'Scan site' } ).click();
+		await expect.poll( () => JSON.parse( wpCli( 'option get perfa11y_state' ) ).phase, { timeout: 240_000 } ).toBe( 'finished' );
+		const row = () => page.locator( '.wp-list-table tbody tr' ).filter( { hasText: 'lab-six' } );
+		await expect( row() ).toBeVisible( { timeout: 30_000 } );
+		await page.waitForLoadState( 'load' );
+		await row().hover();
+		await row().getByRole( 'link', { name: 'View findings' } ).click();
+		const scanned = await page.locator( '.perfa11y-page-status' ).innerText();
+		const posts: string[] = [];
+		page.on( 'request', ( r ) => {
+			if ( r.method() === 'POST' && r.url().includes( 'scan' ) && r.url().includes( 'result' ) ) {
+				posts.push( r.url() );
+			}
+		} );
+		await page.getByRole( 'button', { name: 'Show on page' } ).click();
+		const frame = page.locator( '.perfa11y-show iframe' );
+		await expect( frame ).toBeVisible();
+		const status = page.locator( '.perfa11y-show [role="status"]' );
+		await expect( status ).toHaveText( /Outlined (\d+) of \1 samples\./ );
+		const outlined = page.frameLocator( '.perfa11y-show iframe' ).locator( 'img:not([alt])[style*="outline"]' );
+		expect( await outlined.count() ).toBeGreaterThan( 0 );
+		expect( posts ).toHaveLength( 0 );
+		await page.reload();
+		expect( await page.locator( '.perfa11y-page-status' ).innerText() ).toBe( scanned );
+	} );
 } );

@@ -9,6 +9,7 @@ namespace Performant\AccessibilityChecker\Tests\Admin;
 
 use Performant\AccessibilityChecker\Admin\PageView;
 use Performant\AccessibilityChecker\Lifecycle;
+use Performant\AccessibilityChecker\Scan\State;
 use WP_UnitTestCase;
 
 // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
@@ -96,6 +97,42 @@ class PageViewTest extends WP_UnitTestCase {
 		$html = $this->html( $page );
 		$this->assertStringContainsString( '&lt;img src=x onerror=alert(1)&gt;', $html );
 		$this->assertStringNotContainsString( '<img', $html );
+	}
+
+	private function sample_json(): string {
+		$samples = array(
+			array(
+				'target'  => 'img[src="a\'b"]',
+				'html'    => '<img>',
+				'summary' => 's',
+			),
+		);
+		return (string) wp_json_encode( $samples );
+	}
+
+	public function test_an_ok_row_with_findings_shows_the_button_and_each_sample_its_target(): void {
+		$page = $this->page();
+		$this->finding( $page, 'image-alt', 'issue', 3, 0, $this->sample_json() );
+		$html = $this->html( $page );
+		$this->assertStringContainsString( 'Show on page', $html );
+		$this->assertStringContainsString( 'data-perfa11y-target="img[src=&quot;a&#039;b&quot;]"', $html );
+	}
+
+	public function test_no_button_for_a_row_that_is_not_ok_or_has_only_ignored_findings(): void {
+		$this->assertStringNotContainsString( 'Show on page', $this->html( $this->page( 'timeout' ) ) );
+		$page = $this->page();
+		$this->finding( $page, 'image-alt', 'issue', 3, 1, $this->sample_json() );
+		$this->assertStringNotContainsString( 'Show on page', $this->html( $page ) );
+	}
+
+	public function test_the_button_is_disabled_while_a_scan_is_running(): void {
+		$page = $this->page();
+		$this->finding( $page, 'image-alt', 'issue', 3, 0, $this->sample_json() );
+		update_option( State::OPTION, (string) wp_json_encode( array( 'phase' => 'scanning' ) ) );
+		$html = $this->html( $page );
+		delete_option( 'perfa11y_state' );
+		$this->assertStringContainsString( 'A scan is running', $html );
+		$this->assertMatchesRegularExpression( '/data-perfa11y="show-page"[^>]*disabled/', $html );
 	}
 
 	public function test_a_timeout_row_shows_the_reason_and_no_findings(): void {

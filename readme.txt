@@ -91,6 +91,7 @@ Press Copy diagnostics at the foot of Tools → Accessibility Checker and paste 
 == Changelog ==
 
 = 0.1.0 =
+* The page view has a "Show on page" button: it opens the page in a frame on the screen and outlines the elements of the stored samples. Nothing is stored and nothing changes on the page visitors see.
 * Author archives are in the page list, scanned like the other archives. If your site redirects them (some SEO plugins do), they show as "Redirects"; return `false` from the `perfa11y_author_archives` filter to leave them out. The page list shows the author's name; the page view says "Author archive: <name>".
 * Ignored findings and rules can have a note: the Ignored lists show it with who wrote it and when, and an "Add note" or "Edit note" button. Ignoring itself still takes one press.
 * The block editor has an "Accessibility Checker" panel in the document sidebar with the same content, loaded when you first open it and refreshed after each save.

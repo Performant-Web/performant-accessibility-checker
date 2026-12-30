@@ -70,6 +70,7 @@ final class Screen {
 			wp_enqueue_script( 'perfa11y-admin', plugins_url( 'assets/admin.js', PERFA11Y_FILE ), array( 'wp-api-fetch' ), PERFA11Y_VERSION, true );
 			wp_enqueue_script( 'perfa11y-admin-scan', plugins_url( 'assets/admin-scan.js', PERFA11Y_FILE ), array( 'perfa11y-admin' ), PERFA11Y_VERSION, true );
 			wp_enqueue_script( 'perfa11y-admin-tabs', plugins_url( 'assets/admin-tabs.js', PERFA11Y_FILE ), array( 'perfa11y-admin' ), PERFA11Y_VERSION, true );
+			wp_enqueue_script( 'perfa11y-admin-show', plugins_url( 'assets/admin-show.js', PERFA11Y_FILE ), array( 'perfa11y-admin' ), PERFA11Y_VERSION, true );
 			wp_add_inline_script( 'perfa11y-admin', 'window.perfa11yScan = ' . wp_json_encode( self::settings() ) . ';', 'before' );
 		}
 	}
@@ -139,6 +140,13 @@ final class Screen {
 				'note'      => __( 'Note', 'performant-accessibility-checker' ),
 				'saveNote'  => __( 'Save note', 'performant-accessibility-checker' ),
 				'cancel'    => __( 'Cancel', 'performant-accessibility-checker' ),
+				'showBusy'  => __( 'A scan is running', 'performant-accessibility-checker' ),
+				'showGone'  => __( 'This page is no longer in the list.', 'performant-accessibility-checker' ),
+				'showFail'  => __( 'This page could not be shown here. Use Open page instead.', 'performant-accessibility-checker' ),
+				/* translators: {1}: samples outlined, {2}: samples in the findings. */
+				'outlined'  => __( 'Outlined {1} of {2} samples.', 'performant-accessibility-checker' ),
+				'notFound'  => __( 'Not found on the page now', 'performant-accessibility-checker' ),
+				'close'     => __( 'Close', 'performant-accessibility-checker' ),
 				'altError'  => __( 'The change was not saved: {1}', 'performant-accessibility-checker' ),
 			),
 		);
