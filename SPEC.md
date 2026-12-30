@@ -99,6 +99,15 @@ From 109 one- and two-star reviews of the category's top plugins, keyword-tagged
 | Scans posts and pages (other post types in its paid version) | **v0.2:** also the archive page of every public taxonomy term and of every post type that has an archive | F10 |
 | *(v0.1 scans each page once, in a frame 1,280 pixels wide)* | **v0.2:** a second choice of width, a phone's (390 pixels), for every kind of scan | F11 |
 
+**v0.3 parity rows** (decided on issue #175, 2026-12-30; the later rows of the tables above that v0.1 and v0.2 leave open). The planner files the build issues for the **v0.3** rows once this text is merged; the **not doing** rows are final.
+
+| Their feature | Ours | Where |
+| --- | --- | --- |
+| *Fixes:* missing `lang` and `dir`; a scalable viewport | **v0.3:** two fixes, one switch each, with the preview of F6. They change attributes only, but a theme that lacks them hardcodes `<html>` or the viewport `<meta>` in its header, which no content filter reaches, so they need the whole page's HTML: WordPress core's own template output buffer, where the site's WordPress has it (6.9 and later; the developer confirms the hook against core). On an older site (the plugin requires 6.8) the two fixes show "Needs WordPress 6.9". Until then the scan reports `html-has-lang` and `meta-viewport` with a fix sentence for the theme | F6 |
+| *Fixes:* skip links; focus outlines; underlined links; a warning on links that open new tabs; an error for an empty search | **not doing:** each adds an element, a style or a script to the page a visitor gets, which Must never 1 forbids. The Issues tab's fix text says how to fix each in the theme | Must never 1 |
+| A front-end view that highlights the issues for logged-in users | **v0.3:** a "Show on page" button in the page view (F4). It loads the page in a frame on our own screen through the existing scan request (logged out, F2) and outlines each stored sample's selector from our admin script, which can reach the same-origin frame. Nothing is printed on a page a visitor gets, and the token's limits (Must never 8) are unchanged | F4 |
+| *Ally:* guided fixes for tables | **not doing:** a fix would have to guess which cells are headers, which changes meaning without the owner writing it (the spirit of Must never 3). The scan reports `th-has-data-cells`, `td-headers-attr` and `table-duplicate-name`, with a fix for the block editor's table block | Must never 3 |
+
 ## 5. Search keywords
 
 | Field | Value |
@@ -146,6 +155,7 @@ The plugin does the whole job for one site, and all of it is free: no account, n
 - **The other fixes on the parity table** (skip link, `lang`, labels, focus outline and the rest): later, one switch each, through the same mechanism as F6.
 - **Results inside the block or classic editor, and highlighting on the front end:** later.
 - **Scanning as a logged-in user, at a phone's width, or pages that are not posts** (term, date and author archives, search results, a cart with items in it): later. v0.1 scans each page once, logged out, in a frame 1,280 pixels wide.
+- **Scanning as a logged-in user: not doing, in any version** (decided 2026-12-30). The token would have to sign a request in, which Must never 8 forbids, and logged-in pages carry personal data that Must never 5 keeps out of stored snippets.
 - **Readability scores and level AAA checks.** v0.1 covers levels A and AA and axe-core's best practices.
 - **Checking PDFs, video captions or audio.** axe-core reads HTML.
 
@@ -158,6 +168,8 @@ The plugin does the whole job for one site, and all of it is free: no account, n
 | **v0.2** Archive pages in the page list: the first page of every public term archive that has posts, and the archive of every post type that has one | yes (F10) |
 | **v0.2** A choice of frame width for a scan: a desktop's (1,280 pixels) or a phone's (390 pixels) | yes (F11) |
 | **v0.2** The media library's list view: an Alt text column, and search that also matches alt text (list view, grid view and media modal) | yes (F12) |
+
+**Scope in v0.3** (**v0.3**, `priority:3` banked work). The `lang`/`dir` and scalable-viewport fixes (needs WordPress 6.9 for the page-wide output buffer) and "Show on page" in the page view; both are described in the v0.3 parity rows of §4. **Not doing:** a skip link, focus outline, underlined links, a new-tab warning, an empty-search error (Must never 1); guided fixes for tables (Must never 3); scanning as a logged-in user (Must never 8 and 5).
 
 **Not doing in v0.2:**
 - **Date archives and search results.** They have no address to list: the plugin would have to invent addresses, and a scan reads only addresses the site itself gives for a piece of content or a term.
