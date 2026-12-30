@@ -85,6 +85,13 @@ class RulesTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_page_language_and_zoom_fixes_point_to_the_fixes_tab() {
+		$this->assertStringContainsString( 'switch on the fix "Add the page\'s language" on the Fixes tab (WordPress 6.9 and later)', (string) Rules::fix( 'html-has-lang' ) );
+		$this->assertStringContainsString( 'update or change the theme', (string) Rules::fix( 'html-has-lang' ) );
+		$this->assertStringContainsString( 'switch on the fix "Let visitors zoom the page" on the Fixes tab (WordPress 6.9 and later)', (string) Rules::fix( 'meta-viewport' ) );
+		$this->assertStringContainsString( 'update or change the theme', (string) Rules::fix( 'meta-viewport' ) );
+	}
+
 	public function test_short_forms_of_f4() {
 		$short = array(
 			'color-contrast' => array( 'Text is too pale against its background.', "Change the colour in the block's or the theme's settings until the ratio is at least 4.5 to 1 (3 to 1 for large text)" ),

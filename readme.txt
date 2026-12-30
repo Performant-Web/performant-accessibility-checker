@@ -21,6 +21,7 @@ A scan opens each public page of your site in your own browser, as a logged-out 
 * a way to ignore a rule everywhere or on one page;
 * the list of images without alt text;
 * one fix that fills in empty alt text from the media library, shown as a preview before you switch it on;
+* two page-wide fixes, "Add the page's language" and "Let visitors zoom the page", each shown as a preview before you switch it on (WordPress 6.9 and later);
 * WP-CLI commands that print the results.
 
 It is an alternative to accessibility overlays: it never adds a toolbar, widget, overlay, script or style to your visitors' pages. It needs no account, and it sends nothing to an outside service. It does not write alt text for you.
@@ -96,6 +97,7 @@ Press Copy diagnostics at the foot of Tools → Accessibility Checker and paste 
 * The media library's list view has an "Alt text" column (the alt text, Missing with a link to the Alt text tab, Decorative, or a dash for files that are not images), and its search also matches alt text. The grid view and the media modal search alt text too.
 * The classic editor shows an "Accessibility Checker" box under the content: the page's last scan, "Scan this page", and the images in the post without alt text.
 * Three more fixes, each off until switched on and changing only the HTML sent: no `target` on content links, no `title` that repeats a link's text or an image's alt, no positive `tabindex` in content. Each has a preview of the first 50 tags it would change on the 100 most recently changed posts (the Fixes tab's cards for them come next).
+* Two page-wide fixes, off until switched on: "Add the page's language" sets the language (and the direction, for right-to-left languages) on a page whose theme leaves it out; "Let visitors zoom the page" removes the settings that stop zooming from the viewport tag. Each changes only the HTML sent, shows a preview of the stored scan findings, and needs WordPress 6.9 and later; older sites show "Needs WordPress 6.9".
 * WP-CLI: `wp performant-a11y cleanup --network` removes the plugin's data from every site of a network before you delete the plugin.
 * WP-CLI: `wp performant-a11y status`, `pages` and `list` print the results, with CSV and JSON.
 * In development. Creates its two tables on activation and removes them on uninstall (unless "Keep data" is on).

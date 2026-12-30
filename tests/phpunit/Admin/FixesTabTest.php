@@ -5,10 +5,13 @@
  * @package Performant\AccessibilityChecker
  */
 
+// phpcs:disable WordPress.DB.DirectDatabaseQuery
+
 namespace Performant\AccessibilityChecker\Tests\Admin;
 
 use Performant\AccessibilityChecker\Admin\FixesTab;
 use Performant\AccessibilityChecker\Fixes\Registry;
+use Performant\AccessibilityChecker\Lifecycle;
 use WP_UnitTestCase;
 
 /**
@@ -97,11 +100,75 @@ class FixesTabTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '5&quot; &lt;b&gt;pipe&lt;/b&gt;', $html );
 	}
 
-	public function test_the_tab_has_seven_cards_and_no_switch_on_before_a_preview(): void {
+	public function test_the_tab_has_nine_cards_and_no_switch_on_before_a_preview(): void {
 		$html = $this->tab();
-		$this->assertSame( 7, substr_count( $html, 'class="perfa11y-fix"' ) );
+		$this->assertSame( 9, substr_count( $html, 'class="perfa11y-fix"' ) );
 		$this->assertStringNotContainsString( 'Switch on', $html );
 		$this->assertStringNotContainsString( 'data-on', $html );
+	}
+
+	public function test_cards_follow_registry_order_and_the_page_fixes_come_last(): void {
+		preg_match_all( '/class="perfa11y-fix" data-fix="([^"]+)"/', $this->tab(), $m );
+		$this->assertSame( array_keys( Registry::FIXES ), $m[1] );
+		$this->assertSame( array( 'lang-dir', 'scalable-viewport' ), array_slice( $m[1], -2 ) );
+	}
+
+	public function test_without_wordpress_69_page_fix_cards_say_needs_69_and_have_no_switch(): void {
+		add_filter( 'perfa11y_page_fixes_available', '__return_false' );
+		$html = $this->tab();
+		$this->assertSame( 2, substr_count( $html, 'Needs WordPress 6.9.' ) );
+		$this->assertStringNotContainsString( 'preview=lang-dir', $html );
+		$this->assertStringNotContainsString( 'preview=scalable-viewport', $html );
+		$this->assertStringNotContainsString( 'data-fix="lang-dir" data-on="1"', $html );
+		$this->assertStringNotContainsString( 'data-fix="scalable-viewport" data-on="1"', $html );
+		remove_filter( 'perfa11y_page_fixes_available', '__return_false' );
+	}
+
+	public function test_without_wordpress_69_a_page_fix_left_on_shows_switch_off(): void {
+		add_filter( 'perfa11y_page_fixes_available', '__return_false' );
+		Registry::set( 'lang-dir', true );
+		$html = $this->tab();
+		$this->assertStringContainsString( 'data-fix="lang-dir" data-on="0"', $html );
+		$this->assertStringContainsString( 'Needs WordPress 6.9.', $html );
+		remove_filter( 'perfa11y_page_fixes_available', '__return_false' );
+	}
+
+	public function test_page_fix_preview_shows_escaped_before_and_after_with_switch_on(): void {
+		global $wpdb;
+		$wpdb->insert(
+			Lifecycle::table( 'pages' ),
+			array(
+				'url_hash' => md5( '/kettles/' ),
+				'url'      => 'https://example.org/kettles/',
+				'scanned'  => '2026-03-01 00:00:00',
+			)
+		);
+		$page = (int) $wpdb->insert_id;
+		$wpdb->insert(
+			Lifecycle::table( 'findings' ),
+			array(
+				'page_id' => $page,
+				'rule'    => 'html-has-lang',
+				'kind'    => 'issue',
+				'samples' => wp_json_encode( array( array( 'html' => '<html class="<b>x</b>">' ) ) ),
+				'ignored' => 0,
+			)
+		);
+		$_GET['preview'] = 'lang-dir';
+		$html            = $this->tab();
+		$this->assertStringContainsString( '1 page would change', $html );
+		$this->assertStringContainsString( '&lt;html class=&quot;&lt;b&gt;x&lt;/b&gt;&quot;&gt;', $html );
+		$this->assertStringNotContainsString( '<b>x</b>', $html );
+		$this->assertStringContainsString( 'view=page', $html );
+		$this->assertSame( 1, substr_count( $html, 'Switch on' ) );
+		$this->assertSame( 1, substr_count( $html, 'class="perfa11y-preview"' ) );
+	}
+
+	public function test_page_fix_preview_before_any_scan_says_to_scan_first(): void {
+		$_GET['preview'] = 'scalable-viewport';
+		$html            = $this->tab();
+		$this->assertStringContainsString( 'Scan the site first: this preview uses the scan&#039;s findings.', $html );
+		$this->assertStringNotContainsString( 'Switch on', $html );
 	}
 
 	public function test_content_fix_preview_shows_counts_and_escaped_tags(): void {

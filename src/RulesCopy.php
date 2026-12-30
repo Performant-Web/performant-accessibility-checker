@@ -101,7 +101,7 @@ final class RulesCopy {
 			'html-has-lang'        => self::rule(
 				__( 'Page language not set', 'performant-accessibility-checker' ),
 				__( "The page doesn't say what language it is in.", 'performant-accessibility-checker' ),
-				__( "The theme's header.php lacks language_attributes(): update or change the theme.", 'performant-accessibility-checker' )
+				__( "The theme's header.php lacks language_attributes(): update or change the theme. Or switch on the fix \"Add the page's language\" on the Fixes tab (WordPress 6.9 and later).", 'performant-accessibility-checker' )
 			),
 			'document-title'       => self::rule(
 				__( 'Page without a title', 'performant-accessibility-checker' ),
@@ -181,7 +181,7 @@ final class RulesCopy {
 			'meta-viewport'     => self::rule(
 				__( 'Zoom is turned off', 'performant-accessibility-checker' ),
 				__( 'The page stops visitors zooming in on a phone, so someone with low vision cannot enlarge the text.', 'performant-accessibility-checker' ),
-				__( "Remove user-scalable=no and maximum-scale from the theme's viewport tag, or update or change the theme.", 'performant-accessibility-checker' )
+				__( "Remove user-scalable=no and maximum-scale from the theme's viewport tag, or update or change the theme. Or switch on the fix \"Let visitors zoom the page\" on the Fixes tab (WordPress 6.9 and later).", 'performant-accessibility-checker' )
 			),
 			'target-size'       => self::rule(
 				__( 'Tap target too small', 'performant-accessibility-checker' ),
