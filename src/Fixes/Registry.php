@@ -27,6 +27,8 @@ final class Registry {
 		'search-label'         => Labels::class,
 		'comment-labels'       => Labels::class,
 		'read-more-title'      => ReadMore::class,
+		'lang-dir'             => PageFixes::class,
+		'scalable-viewport'    => PageFixes::class,
 	);
 
 	/**
