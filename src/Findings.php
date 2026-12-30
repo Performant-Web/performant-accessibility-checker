@@ -163,6 +163,9 @@ final class Findings {
 			$rules[] = $rule;
 		}
 		update_option( self::IGNORED_OPTION, $rules, false );
+		if ( ! $on ) {
+			IgnoreNotes::forget( IgnoreNotes::rule_key( $rule ) );
+		}
 
 		$table = Lifecycle::table( 'findings' );
 		$pages = Lifecycle::table( 'pages' );
@@ -246,6 +249,9 @@ final class Findings {
 			return null;
 		}
 		$page_id = (int) $finding['page_id'];
+		if ( ! $on ) {
+			IgnoreNotes::forget( IgnoreNotes::finding_key( $page_id, (string) $finding['rule'], (string) $finding['kind'] ) );
+		}
 		if ( ( 1 === (int) $finding['ignored'] ) !== $on ) {
 			$wpdb->update( Lifecycle::table( 'findings' ), array( 'ignored' => $on ? 1 : 0 ), array( 'id' => $id ) );
 			Events::record(
