@@ -124,6 +124,88 @@ class MediaColumnsTest extends WP_UnitTestCase {
 		$this->assertFalse( has_filter( 'posts_search' ) );
 	}
 
+	/**
+	 * Run the attachment query the grid view and the media modal send, inside the query-attachments action.
+	 *
+	 * The browser's request goes through core's handler, which runs the same WP_Query. Here the query is
+	 * run from a callback on that action, so it is the one our hooks see (doing_action), and the test
+	 * reads the ids directly instead of parsing a JSON response.
+	 *
+	 * @param array<string,mixed> $args       The query arguments.
+	 * @param bool                $with_hooks Whether our hooks are on for this request.
+	 * @return int[]
+	 */
+	private function ajax_query( array $args, bool $with_hooks = true ): array {
+		if ( $with_hooks ) {
+			MediaColumns::init();
+		}
+		$found = array();
+		$run   = static function () use ( $args, &$found ) {
+			$query = new WP_Query(
+				$args + array(
+					'post_type'   => 'attachment',
+					'post_status' => 'inherit',
+					'fields'      => 'ids',
+				)
+			);
+			$found = array_map( 'intval', $query->posts );
+		};
+		add_action( 'wp_ajax_query-attachments', $run, 2 );
+		do_action( 'wp_ajax_query-attachments' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores, WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core's action name.
+		remove_action( 'wp_ajax_query-attachments', $run, 2 );
+		return $found;
+	}
+
+	public function test_ajax_search_matches_alt_and_title(): void {
+		$alt   = $this->image( 'one', 'Red kettle' );
+		$title = $this->image( 'Kettle' );
+		$other = $this->image( 'two', 'A hat' );
+		$found = $this->ajax_query( array( 's' => 'kettle' ) );
+		$this->assertContains( $alt, $found );
+		$this->assertContains( $title, $found );
+		$this->assertNotContains( $other, $found );
+		$this->assertCount( 2, $found );
+	}
+
+	public function test_ajax_user_without_capability_gets_title_match_only(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$alt   = $this->image( 'one', 'Red kettle' );
+		$title = $this->image( 'Kettle' );
+		$found = $this->ajax_query( array( 's' => 'kettle' ) );
+		$this->assertContains( $title, $found );
+		$this->assertNotContains( $alt, $found );
+	}
+
+	public function test_ajax_query_without_search_is_unchanged(): void {
+		$this->image( 'one', 'Red kettle' );
+		$this->image( 'Kettle' );
+		$with = $this->ajax_query( array( 'post_mime_type' => 'image' ) );
+
+		remove_action( 'wp_ajax_query-attachments', array( MediaColumns::class, 'on_ajax' ), 0 );
+		remove_all_filters( 'posts_search' );
+		remove_all_filters( 'posts_join' );
+		$without = $this->ajax_query( array( 'post_mime_type' => 'image' ), false );
+
+		$this->assertSame( $without, $with );
+		$this->assertCount( 2, $with );
+	}
+
+	public function test_attachment_search_outside_the_ajax_action_is_unchanged(): void {
+		MediaColumns::init();
+		$alt   = $this->image( 'one', 'Red kettle' );
+		$title = $this->image( 'Kettle' );
+		$query = new WP_Query(
+			array(
+				'post_type'   => 'attachment',
+				'post_status' => 'inherit',
+				's'           => 'kettle',
+				'fields'      => 'ids',
+			)
+		);
+		$this->assertContains( $title, $query->posts );
+		$this->assertNotContains( $alt, $query->posts );
+	}
+
 	public function test_cells_make_no_queries_of_ours(): void {
 		$ids = array();
 		for ( $i = 0; $i < 20; $i++ ) {

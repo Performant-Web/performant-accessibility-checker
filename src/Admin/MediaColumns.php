@@ -12,7 +12,7 @@ use Performant\AccessibilityChecker\Rest;
 use WP_Query;
 
 /**
- * Read-only. Registers nothing outside upload.php, and nothing for a user without the capabilities.
+ * Read-only. Registers the column only on upload.php, the search also on the attachment query of the grid and modal (admin-ajax), and nothing for a user without the capabilities.
  */
 final class MediaColumns {
 
@@ -25,6 +25,8 @@ final class MediaColumns {
 	 */
 	public static function init(): void {
 		add_action( 'load-upload.php', array( self::class, 'on_load' ) );
+		// Core's handler runs at priority 1; the grid view and the media modal send their query here.
+		add_action( 'wp_ajax_query-attachments', array( self::class, 'on_ajax' ), 0 );
 	}
 
 	/**
@@ -36,6 +38,22 @@ final class MediaColumns {
 		}
 		add_filter( 'manage_media_columns', array( self::class, 'columns' ) );
 		add_action( 'manage_media_custom_column', array( self::class, 'cell' ), 10, 2 );
+		self::add_search();
+	}
+
+	/**
+	 * Register the search for the attachment query of the grid view and the media modal.
+	 */
+	public static function on_ajax(): void {
+		if ( self::allowed() ) {
+			self::add_search();
+		}
+	}
+
+	/**
+	 * Hook the join and the search clause; each one returns its input unless is_search() holds.
+	 */
+	private static function add_search(): void {
 		add_filter( 'posts_search', array( self::class, 'search' ), 10, 2 );
 		add_filter( 'posts_join', array( self::class, 'join' ), 10, 2 );
 	}
@@ -108,15 +126,15 @@ final class MediaColumns {
 	}
 
 	/**
-	 * Whether the query is the list view's search.
+	 * Whether the query is an attachment search: the list view's main query, or the query of the grid view and the modal.
 	 *
 	 * @param WP_Query $query The query.
 	 */
 	private static function is_search( WP_Query $query ): bool {
-		return is_admin()
-			&& $query->is_main_query()
-			&& 'attachment' === $query->get( 'post_type' )
-			&& '' !== (string) $query->get( 's' );
+		if ( ! is_admin() || 'attachment' !== $query->get( 'post_type' ) || '' === (string) $query->get( 's' ) ) {
+			return false;
+		}
+		return $query->is_main_query() || doing_action( 'wp_ajax_query-attachments' );
 	}
 
 	/**
