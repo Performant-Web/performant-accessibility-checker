@@ -15,3 +15,5 @@
 .perfa11y .column-parent { width: 14em; }
 .perfa11y .perfa11y-alt-intro { max-width: 60em; }
 .perfa11y .perfa11y-alt-controls .regular-text { width: min(20em, 100%); }
+.perfa11y .perfa11y-note-line { margin: .25em 0 0; }
+.perfa11y .perfa11y-note-form label { margin-right: 4px; }

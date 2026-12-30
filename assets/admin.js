@@ -112,7 +112,76 @@
 			on: button.dataset.on === '1',
 		} );
 
+	// F4: Add note / Edit note. The button is replaced in place by a field, Save note and Cancel.
+	function editNote( button ) {
+		const form = document.createElement( 'span' );
+		form.className = 'perfa11y-note-form';
+		const label = document.createElement( 'label' );
+		label.textContent = text.note + ' ';
+		const input = document.createElement( 'input' );
+		input.type = 'text';
+		input.maxLength = 200;
+		input.className = 'regular-text';
+		input.value = button.dataset.note || '';
+		label.appendChild( input );
+		const save = document.createElement( 'button' );
+		save.type = 'button';
+		save.className = 'button button-small button-primary';
+		save.textContent = text.saveNote;
+		const cancel = document.createElement( 'button' );
+		cancel.type = 'button';
+		cancel.className = 'button button-small';
+		cancel.textContent = text.cancel;
+		form.append( label, ' ', save, ' ', cancel );
+		const close = () => {
+			form.remove();
+			button.hidden = false;
+			button.focus();
+		};
+		const send = async () => {
+			save.disabled = true;
+			say( notice, '' );
+			const data = { note: input.value };
+			if ( button.dataset.rule ) {
+				data.rule = button.dataset.rule;
+			} else {
+				data.id = parseInt( button.dataset.id, 10 );
+			}
+			try {
+				await request( '/ignore-note', 'POST', data );
+				window.location.reload();
+			} catch ( error ) {
+				say(
+					notice,
+					String(
+						( error && ( error.message || error.code ) ) || error
+					)
+				);
+				save.disabled = false;
+			}
+		};
+		save.addEventListener( 'click', send );
+		cancel.addEventListener( 'click', close );
+		form.addEventListener( 'keydown', ( event ) => {
+			if ( event.key === 'Escape' ) {
+				event.preventDefault();
+				close();
+			} else if ( event.key === 'Enter' && event.target === input ) {
+				event.preventDefault();
+				send();
+			}
+		} );
+		button.hidden = true;
+		button.after( form );
+		input.focus();
+	}
+
 	document.addEventListener( 'click', ( event ) => {
+		const note = event.target.closest( '.perfa11y-note-button' );
+		if ( note ) {
+			editNote( note );
+			return;
+		}
 		const one = event.target.closest( '.perfa11y-ignore-finding' );
 		if ( one ) {
 			ignoreFinding( one );

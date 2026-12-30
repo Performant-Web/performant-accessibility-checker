@@ -32,6 +32,7 @@ class IssuesTabTest extends WP_UnitTestCase {
 		$_GET = array();
 		delete_option( State::OPTION );
 		delete_option( 'perfa11y_ignored_rules' );
+		delete_option( 'perfa11y_ignore_notes' );
 		parent::tear_down();
 	}
 
@@ -174,6 +175,25 @@ class IssuesTabTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'image-alt', 'label' ), $this->rules( $view, 'issue' ) );
 		$this->assertStringContainsString( 'Stop ignoring', $view );
 		$this->assertStringContainsString( 'Ignored on 1 pages', $view );
+	}
+
+	public function test_the_ignored_view_shows_each_rules_note_and_its_button(): void {
+		$a = $this->page( '/a/' );
+		$this->finding( $a, 'image-alt', 'issue', 4, 1, 1 );
+		$this->finding( $a, 'label', 'issue', 2, 1, 1 );
+		update_option( 'perfa11y_ignored_rules', array( 'image-alt' ), false );
+		$notes = array(
+			'rule:image-alt' => array(
+				'note' => 'Decorative site-wide',
+				'user' => 999999,
+				'time' => time(),
+			),
+		);
+		update_option( 'perfa11y_ignore_notes', $notes, false );
+		$view = $this->html( array( 'view' => 'ignored' ) );
+		$this->assertStringContainsString( 'Note: Decorative site-wide — a deleted user, ', $view );
+		$this->assertSame( 1, substr_count( $view, 'perfa11y-note-button' ) );
+		$this->assertStringContainsString( 'Edit note', $view );
 	}
 
 	public function test_rendering_2000_pages_and_40000_findings_takes_8_queries_or_fewer(): void {

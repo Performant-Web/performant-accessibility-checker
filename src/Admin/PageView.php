@@ -12,6 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 use Performant\AccessibilityChecker\Findings;
+use Performant\AccessibilityChecker\IgnoreNotes;
 use Performant\AccessibilityChecker\Pages;
 use Performant\AccessibilityChecker\Rules;
 
@@ -57,9 +58,11 @@ final class PageView {
 		}
 		if ( $ignored ) {
 			/* translators: %s: the number of ignored findings. */
-			$label = sprintf( __( 'Ignored (%s)', 'performant-accessibility-checker' ), number_format_i18n( count( $ignored ) ) );
+			$label      = sprintf( __( 'Ignored (%s)', 'performant-accessibility-checker' ), number_format_i18n( count( $ignored ) ) );
+			$everywhere = Findings::ignored_rules();
+			NoteLine::prime( array_map( static fn( array $f ): string => self::note_key( $f, $everywhere ), $ignored ) );
 			echo '<details class="perfa11y-ignored"><summary>' . esc_html( $label ) . '</summary>';
-			self::list_findings( $ignored, Findings::ignored_rules() );
+			self::list_findings( $ignored, $everywhere );
 			echo '</details>';
 		}
 	}
@@ -173,7 +176,40 @@ final class PageView {
 			$parts[] = '<a href="' . esc_url( $link['url'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $link['label'] ) . '</a>';
 		}
 		$parts[] = self::action( $finding, $title, $everywhere );
-		echo '<p class="perfa11y-line-actions">' . implode( ' | ', $parts ) . '</p></section>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+		echo '<p class="perfa11y-line-actions">' . implode( ' | ', $parts ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+		if ( $finding['ignored'] ) {
+			echo self::note( $finding, $title, $everywhere ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+		}
+		echo '</section>';
+	}
+
+	/**
+	 * The note's key: the rule's when it is ignored everywhere, else the finding's.
+	 *
+	 * @param array<string,mixed> $finding    The finding.
+	 * @param string[]            $everywhere Rules ignored everywhere.
+	 */
+	private static function note_key( array $finding, array $everywhere ): string {
+		if ( in_array( $finding['rule'], $everywhere, true ) ) {
+			return IgnoreNotes::rule_key( (string) $finding['rule'] );
+		}
+		return IgnoreNotes::finding_key( (int) $finding['page_id'], (string) $finding['rule'], (string) $finding['kind'] );
+	}
+
+	/**
+	 * The note line of an ignored finding and, unless its rule is ignored everywhere, the button. Escaped.
+	 *
+	 * @param array<string,mixed> $finding    The finding.
+	 * @param string              $title      The rule's title.
+	 * @param string[]            $everywhere Rules ignored everywhere.
+	 */
+	private static function note( array $finding, string $title, array $everywhere ): string {
+		$key  = self::note_key( $finding, $everywhere );
+		$line = NoteLine::line( $key );
+		if ( ! in_array( $finding['rule'], $everywhere, true ) ) {
+			$line .= ' ' . NoteLine::button( $key, array( 'id' => (int) $finding['id'] ), $title );
+		}
+		return '' === trim( $line ) ? '' : '<p class="perfa11y-note-line">' . trim( $line ) . '</p>';
 	}
 
 	/**
