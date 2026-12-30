@@ -44,7 +44,7 @@ class ScreenTest extends WP_UnitTestCase {
 
 	public function test_admin_scripts_are_10_kb_or_less_gzipped_together(): void {
 		$total = 0;
-		foreach ( array( 'admin', 'admin-scan', 'admin-tabs' ) as $name ) {
+		foreach ( array( 'admin', 'admin-scan', 'admin-tabs', 'admin-show' ) as $name ) {
 			$js     = (string) file_get_contents( PERFA11Y_DIR . '/assets/' . $name . '.js' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 			$total += strlen( (string) gzencode( $js, 9 ) );
 		}
@@ -57,12 +57,13 @@ class ScreenTest extends WP_UnitTestCase {
 		$this->saved_hook = (string) $property->getValue( null );
 		$property->setValue( null, 'tools_page_' . Screen::SLUG );
 		Screen::enqueue( 'tools_page_' . Screen::SLUG );
-		foreach ( array( 'perfa11y-admin', 'perfa11y-admin-scan', 'perfa11y-admin-tabs' ) as $handle ) {
+		foreach ( array( 'perfa11y-admin', 'perfa11y-admin-scan', 'perfa11y-admin-tabs', 'perfa11y-admin-show' ) as $handle ) {
 			$this->assertTrue( wp_script_is( $handle, 'enqueued' ), $handle );
 		}
 		$scripts = wp_scripts();
 		$this->assertContains( 'perfa11y-admin', $scripts->registered['perfa11y-admin-scan']->deps );
 		$this->assertContains( 'perfa11y-admin', $scripts->registered['perfa11y-admin-tabs']->deps );
+		$this->assertContains( 'perfa11y-admin', $scripts->registered['perfa11y-admin-show']->deps );
 	}
 
 	public function test_frame_timeout_is_held_to_its_range(): void {
@@ -75,7 +76,7 @@ class ScreenTest extends WP_UnitTestCase {
 
 	public function test_admin_scripts_are_not_enqueued_on_the_dashboard(): void {
 		Screen::enqueue( 'index.php' );
-		foreach ( array( 'perfa11y-admin', 'perfa11y-admin-scan', 'perfa11y-admin-tabs' ) as $handle ) {
+		foreach ( array( 'perfa11y-admin', 'perfa11y-admin-scan', 'perfa11y-admin-tabs', 'perfa11y-admin-show' ) as $handle ) {
 			$this->assertFalse( wp_script_is( $handle, 'enqueued' ), $handle );
 		}
 	}

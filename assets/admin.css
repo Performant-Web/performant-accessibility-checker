@@ -17,3 +17,4 @@
 .perfa11y .perfa11y-alt-controls .regular-text { width: min(20em, 100%); }
 .perfa11y .perfa11y-note-line { margin: .25em 0 0; }
 .perfa11y .perfa11y-note-form label { margin-right: 4px; }
+.perfa11y .perfa11y-show-frame { overflow-x: auto; margin: 1em 0 .5em; }

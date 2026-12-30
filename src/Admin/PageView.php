@@ -15,6 +15,7 @@ use Performant\AccessibilityChecker\Findings;
 use Performant\AccessibilityChecker\IgnoreNotes;
 use Performant\AccessibilityChecker\Pages;
 use Performant\AccessibilityChecker\Rules;
+use Performant\AccessibilityChecker\Scan\State;
 
 // phpcs:disable WordPress.Security.NonceVerification
 
@@ -52,6 +53,7 @@ final class PageView {
 		$counted  = array_filter( $findings, static fn( array $f ): bool => ! $f['ignored'] );
 		$ignored  = array_filter( $findings, static fn( array $f ): bool => $f['ignored'] );
 		if ( $counted ) {
+			self::show_button( $page, $counted );
 			self::list_findings( $counted, array() );
 		} else {
 			echo '<p class="perfa11y-empty">' . esc_html__( 'The automated checks found nothing on this page.', 'performant-accessibility-checker' ) . '</p>';
@@ -65,6 +67,26 @@ final class PageView {
 			self::list_findings( $ignored, $everywhere );
 			echo '</details>';
 		}
+	}
+
+	/**
+	 * "Show on page" and its panel (SPEC F4, v0.3): only when a counted finding has samples to outline.
+	 *
+	 * @param array<string,mixed>            $page    The row.
+	 * @param array<int,array<string,mixed>> $counted The findings that are not ignored.
+	 */
+	private static function show_button( array $page, array $counted ): void {
+		$has = false;
+		foreach ( $counted as $finding ) {
+			$has = $has || ! empty( $finding['samples'] );
+		}
+		if ( ! $has ) {
+			return;
+		}
+		$running = State::running();
+		$label   = $running ? __( 'A scan is running', 'performant-accessibility-checker' ) : __( 'Show on page', 'performant-accessibility-checker' );
+		echo '<p><button type="button" class="button perfa11y-show-button" data-perfa11y="show-page" data-id="' . esc_attr( (string) $page['id'] ) . '" data-width="' . esc_attr( (string) (int) ( $page['scan_width'] ?? 1280 ) ) . '"' . disabled( $running, true, false ) . '>' . esc_html( $label ) . '</button></p>';
+		echo '<div class="perfa11y-show" data-perfa11y="show-panel" hidden></div>';
 	}
 
 	/**
@@ -163,7 +185,7 @@ final class PageView {
 		echo '<p>' . esc_html( Rules::impact_label( (int) $finding['impact'] ) . ' · ' . Rules::wcag_label( $rule ) . ' · ' . $elements ) . '</p>';
 		foreach ( array_slice( $finding['samples'], 0, self::MAX_SAMPLES ) as $sample ) {
 			// Always text: the page's own HTML is never rendered here (SPEC §13).
-			echo '<div class="perfa11y-sample"><code>' . esc_html( (string) ( $sample['target'] ?? '' ) ) . '</code>'
+			echo '<div class="perfa11y-sample" data-perfa11y-target="' . esc_attr( (string) ( $sample['target'] ?? '' ) ) . '"><code>' . esc_html( (string) ( $sample['target'] ?? '' ) ) . '</code>'
 				. '<pre><code>' . esc_html( (string) ( $sample['html'] ?? '' ) ) . '</code></pre>'
 				. '<p>' . esc_html( (string) ( $sample['summary'] ?? '' ) ) . '</p></div>';
 		}
