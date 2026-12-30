@@ -120,7 +120,7 @@ final class PagesTable extends WP_List_Table {
 		$type = $this->arg( 'post_type' );
 		if ( 'home' === $type ) {
 			$parts[] = 'is_home = 1';
-		} elseif ( in_array( $type, array( 'term', 'archive' ), true ) ) {
+		} elseif ( in_array( $type, array( 'term', 'archive', 'author' ), true ) ) {
 			$parts[] = $wpdb->prepare( 'object_type = %s', $type );
 		} elseif ( '' !== $type ) {
 			$parts[] = $wpdb->prepare( "object_type = 'post' AND object_subtype = %s", $type );
@@ -167,14 +167,20 @@ final class PagesTable extends WP_List_Table {
 	 * Titles of the posts, terms and archives shown; posts and terms are primed in one query each.
 	 */
 	private function load_titles(): void {
-		$posts = array();
-		$terms = array();
+		$posts   = array();
+		$terms   = array();
+		$authors = array();
 		foreach ( $this->items as $row ) {
 			if ( 'post' === $row['object_type'] && (int) $row['object_id'] > 0 ) {
 				$posts[] = (int) $row['object_id'];
 			} elseif ( 'term' === $row['object_type'] && (int) $row['object_id'] > 0 ) {
 				$terms[] = (int) $row['object_id'];
+			} elseif ( 'author' === $row['object_type'] && (int) $row['object_id'] > 0 ) {
+				$authors[] = (int) $row['object_id'];
 			}
+		}
+		if ( $authors ) {
+			cache_users( $authors );
 		}
 		if ( $posts ) {
 			_prime_post_caches( $posts, false, false );
@@ -202,6 +208,11 @@ final class PagesTable extends WP_List_Table {
 			$term = get_term( $id, (string) $row['object_subtype'] );
 			$tax  = $term instanceof \WP_Term ? get_taxonomy( $term->taxonomy ) : null;
 			return $term instanceof \WP_Term && $tax ? sprintf( '%s (%s)', $term->name, $tax->labels->singular_name ) : '';
+		}
+		if ( 'author' === $type && $id > 0 ) {
+			$user = get_userdata( $id );
+			/* translators: %s: the author's display name. */
+			return $user ? sprintf( __( 'Author archive: %s', 'performant-accessibility-checker' ), $user->display_name ) : '';
 		}
 		if ( 'archive' === $type ) {
 			$object = get_post_type_object( (string) $row['object_subtype'] );

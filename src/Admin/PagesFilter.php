@@ -37,6 +37,7 @@ final class PagesFilter {
 			+ array(
 				'term'    => __( 'Term archive', 'performant-accessibility-checker' ),
 				'archive' => __( 'Post type archive', 'performant-accessibility-checker' ),
+				'author'  => __( 'Author archive', 'performant-accessibility-checker' ),
 			);
 		$rule_map = array_combine( (array) $rules, (array) $rules );
 

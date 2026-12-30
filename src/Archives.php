@@ -1,6 +1,6 @@
 <?php
 /**
- * One batch of archive rows: term archives, then post type archives (SPEC F10).
+ * One batch of archive rows: term archives, then post type archives, then author archives (SPEC F10).
  *
  * @package Performant\AccessibilityChecker
  */
@@ -31,7 +31,8 @@ final class Archives {
 		$start    = (float) $now();
 		$terms    = self::term_count();
 		$types    = self::type_dates();
-		$total    = $terms + count( $types );
+		$authors  = AuthorArchives::count();
+		$total    = $terms + count( $types ) + $authors;
 		$room     = max( 0, Pages::cap() - 1 - $inventory_done );
 		$limit    = min( Inventory::BATCH_POSTS, $room - $done, $total - $done );
 		$items    = $limit > 0 ? self::read( $done, $limit, $terms, $types ) : array();
@@ -159,6 +160,11 @@ final class Archives {
 				$items[] = array( 'archive', (string) $type, 0, $modified );
 			}
 		}
+		$need  = $limit - count( $items );
+		$after = $terms + count( $types );
+		if ( $need > 0 && $offset + count( $items ) >= $after ) {
+			$items = array_merge( $items, AuthorArchives::read( max( 0, $offset - $after ), $need ) );
+		}
 		return $items;
 	}
 
@@ -198,6 +204,9 @@ final class Archives {
 	 */
 	private static function row( int $scan_id, array $item ): ?array {
 		list( $kind, $subtype, $term_id, $modified ) = $item;
+		if ( 'author' === $kind ) {
+			return AuthorArchives::row( $scan_id, $term_id, $modified );
+		}
 		if ( 'term' === $kind ) {
 			$term = get_term( $term_id, $subtype );
 			$url  = $term instanceof \WP_Term ? get_term_link( $term ) : false;

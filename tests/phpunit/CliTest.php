@@ -156,6 +156,18 @@ class CliTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'category', 'archive:book' ), array_column( Rows::pages_rows( array() ), 'type' ) );
 	}
 
+	public function test_pages_rows_type_names_an_author_archive(): void {
+		$this->page(
+			'writer',
+			array(
+				'object_type' => 'author',
+				'object_id'   => 3,
+				'modified'    => '2024-01-01 00:00:00',
+			)
+		);
+		$this->assertSame( array( 'author' ), array_column( Rows::pages_rows( array() ), 'type' ) );
+	}
+
 	public function test_pages_rows_rank_and_filter(): void {
 		$this->page(
 			'old',

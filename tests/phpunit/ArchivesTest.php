@@ -29,6 +29,7 @@ class ArchivesTest extends WP_UnitTestCase {
 
 	public function set_up() {
 		parent::set_up();
+		add_filter( 'perfa11y_author_archives', '__return_false' ); // Author archives have their own test.
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
 		Lifecycle::ensure_tables();
@@ -261,5 +262,31 @@ class ArchivesTest extends WP_UnitTestCase {
 		$this->only( array() );
 		$this->run_scan();
 		$this->assertSame( 0, $this->count_type( 'term' ) );
+	}
+
+	public function test_authors_fill_only_what_posts_and_term_archives_leave(): void {
+		remove_filter( 'perfa11y_author_archives', '__return_false' );
+		$cats = self::factory()->category->create_many( 2 );
+		$u1   = self::factory()->user->create( array( 'role' => 'author' ) );
+		$u2   = self::factory()->user->create( array( 'role' => 'author' ) );
+		for ( $i = 0; $i < 19; $i++ ) {
+			self::factory()->post->create(
+				array(
+					'post_author'   => 0 === $i % 2 ? $u1 : $u2,
+					'post_category' => array( $cats[ $i % 2 ] ),
+				)
+			);
+		}
+		$this->only( array( 'category' ) );
+
+		add_filter( 'perfa11y_max_pages', static fn() => 20 );
+		$this->run_scan();
+		$this->assertSame( 20, (int) $GLOBALS['wpdb']->get_var( 'SELECT COUNT(*) FROM ' . Lifecycle::table( 'pages' ) ) );
+		$this->assertSame( 0, $this->count_type( 'term' ) + $this->count_type( 'author' ) );
+
+		add_filter( 'perfa11y_max_pages', static fn() => 22, 11 );
+		$this->run_scan();
+		$this->assertSame( 2, $this->count_type( 'term' ) );
+		$this->assertSame( 0, $this->count_type( 'author' ) );
 	}
 }

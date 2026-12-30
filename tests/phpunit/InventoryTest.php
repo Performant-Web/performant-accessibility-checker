@@ -29,6 +29,7 @@ class InventoryTest extends WP_UnitTestCase {
 
 	public function set_up() {
 		parent::set_up();
+		add_filter( 'perfa11y_author_archives', '__return_false' ); // Author archives have their own test.
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
 		Lifecycle::ensure_tables();
