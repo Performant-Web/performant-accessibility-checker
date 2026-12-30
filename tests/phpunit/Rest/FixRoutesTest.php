@@ -181,4 +181,34 @@ class FixRoutesTest extends WP_UnitTestCase {
 		$this->assertSame( 1, $this->fix_entries() );
 		$this->assertTrue( $this->preview( 'no-target' )->get_data()['on'] );
 	}
+
+	public function test_page_fixes_need_core_support_to_switch_on(): void {
+		add_filter( 'perfa11y_page_fixes_available', '__return_false' );
+		$get = rest_do_request( new WP_REST_Request( 'GET', '/performant-a11y/v1/fixes/lang-dir/preview' ) );
+		$this->assertSame( 409, $get->get_status() );
+		$this->assertSame( 'perfa11y_fix_unavailable', $get->as_error()->get_error_code() );
+		$on = $this->post(
+			array(
+				'fix' => 'lang-dir',
+				'on'  => true,
+			)
+		);
+		$this->assertSame( 409, $on->get_status() );
+		$this->assertSame( 'perfa11y_fix_unavailable', $on->as_error()->get_error_code() );
+		$this->assertFalse( get_option( 'perfa11y_fixes' ) );
+		$off = $this->post(
+			array(
+				'fix' => 'lang-dir',
+				'on'  => false,
+			)
+		);
+		$this->assertSame( 200, $off->get_status() );
+		remove_all_filters( 'perfa11y_page_fixes_available' );
+	}
+
+	public function test_subscriber_cannot_preview_page_fixes(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$response = rest_do_request( new WP_REST_Request( 'GET', '/performant-a11y/v1/fixes/scalable-viewport/preview' ) );
+		$this->assertSame( 403, $response->get_status() );
+	}
 }
