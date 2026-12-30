@@ -64,7 +64,7 @@ From 109 one- and two-star reviews of the category's top plugins, keyword-tagged
 | "over 40 automated checks" based on WCAG 2.2, with documentation for each | v0.1: axe-core's rules for WCAG 2.0, 2.1 and 2.2 at levels A and AA, and its best-practice rules (91 in the documentation read on 2026-12-13), each with a cause and a fix | F2, F4 |
 | 12 fixes: skip links; focus outlines; stop links opening new windows; underlined links; labels for comment fields; labels for search fields; missing `lang` and `dir`; a scalable viewport; no positive `tabindex`; no redundant `title` attributes; a warning on links that open new tabs; an error for an empty search | later, one switch each, starting with the ones scans flag most. v0.1 ships the fix mechanism and one fix that is not on their list: missing alt text filled from the media library | F6 |
 | Readability score (Flesch-Kincaid) and a "simplified summary" block and shortcode, for WCAG 3.1.5 | not doing: 3.1.5 is a level AAA criterion, and v0.1 covers A and AA | — |
-| Dismiss an issue, with a note, the user and the time | v0.1: ignore one finding on its page, or a rule everywhere; who and when go to the event log. Notes later | F4 |
+| Dismiss an issue, with a note, the user and the time | v0.1: ignore one finding on its page, or a rule everywhere; who and when go to the event log. Notes: stored (`IgnoreNotes`, `POST /ignore-note`); the screen is later | F4 |
 | An accessibility statement generator and a footer link to the statement | not doing: a statement is the owner's own declaration, and W3C publishes a free generator for one | §7 |
 | "No limits on pages scanned" | v0.1: every public page, up to a list of 2,000 that a filter raises | F1 |
 | Scans posts and pages (other post types in its paid version) | v0.1: every public post type | F1 |
@@ -531,6 +531,7 @@ Indexes: unique (`page_id`, `rule`, `kind`); (`rule`, `kind`, `ignored`); (`igno
 | Schema version | option `perfa11y_db_version` (autoload on; CORE C12) | set on activation | yes |
 | The scan's state (F3), and a table-creation error if there was one | option `perfa11y_state` (autoload off, one JSON object) | empty | yes, always |
 | Rules ignored everywhere | option `perfa11y_ignored_rules` (autoload off; a list of rule ids) | empty | yes unless "Keep data" |
+| Notes on ignored findings | option `perfa11y_ignore_notes` (autoload off; a map: `rule:<rule id>` or `finding:<page_id>:<rule>:<kind>` to note, user id and UTC time; at most 2,000, notes of 200 characters at most) | empty | yes unless "Keep data" |
 | Keep data on uninstall | option `perfa11y_keep_data` (autoload off) | off | yes |
 | Pages | table `{prefix}perfa11y_pages` | empty | yes unless "Keep data" |
 | Findings | table `{prefix}perfa11y_findings` | empty | yes unless "Keep data" |
@@ -554,6 +555,7 @@ There are no transients and no scheduled events.
 | `GET /status` | the scan's progress and the status header | — |
 | `POST /findings/ignore` (`id`, `on`) | ignores one finding on its page, or stops | 404 `perfa11y_no_finding`; 409 `perfa11y_rule_ignored` (its rule is ignored everywhere) |
 | `POST /rules/ignore` (`rule`, `on`) | ignores a rule everywhere, or stops | 400 `perfa11y_unknown_rule` |
+| `POST /ignore-note` (`id` or `rule`, `note`) | writes, changes or (empty note) deletes the note on an ignored finding or on a rule ignored everywhere; stopping the ignore deletes it; an event `note` (added, changed, removed; never the text) | 400 `perfa11y_bad_note`, `perfa11y_note_too_long`, `perfa11y_unknown_rule`; 404 `perfa11y_no_finding`; 409 `perfa11y_not_ignored`, `perfa11y_rule_ignored`, `perfa11y_too_many_notes` |
 | `POST /alt` (`id`, `alt`) | saves alt text (F5) | 400 `perfa11y_empty_alt`, `perfa11y_alt_too_long`; 403 `perfa11y_cannot_edit`; 404 `perfa11y_no_image` |
 | `DELETE /alt/<id>` | Undo: empties the field | 403 `perfa11y_cannot_edit`; 404 `perfa11y_no_image` |
 | `POST /alt/decorative` (`ids`, `on`) | marks or unmarks up to 50 images | 400 `perfa11y_too_many`; ids that are not images, or that the user may not edit, are skipped and named in the answer |
@@ -571,6 +573,7 @@ There are no transients and no scheduled events.
 | `src/Scan/Token.php`, `src/Scan/Request.php`, `assets/runner.js` | F2, F3 | administrator, logged-out visitor (no token, a bad token) |
 | `src/Scan/State.php`, `src/Scan/Results.php`, `assets/admin.js`, `assets/admin-scan.js` | F3, F7 (Cancel, Resume) | administrator, a second administrator |
 | `src/Findings.php` | F3, F4, F7 | administrator |
+| `src/IgnoreNotes.php` | F4 | administrator |
 | `src/Rules.php`, `src/RulesCopy.php` | F4, F3 (dropped findings) | administrator |
 | `src/AltText/Query.php`, `src/AltText/Editor.php` | F5 | administrator |
 | `src/Fixes/Registry.php`, `src/Fixes/AltFromLibrary.php` | F6 | administrator, logged-out visitor (the page's HTML) |
@@ -584,7 +587,7 @@ There are no transients and no scheduled events.
 
 ### v0.2 design additions
 
-- **New components** (6; CORE excluded): `Editor\Panel` (the block editor's sidebar panel and the classic editor's box, F9), `Editor\PostReport` (the page's stored findings and the post's images without alt text, F9), `Fixes\ContentFixes` (no `target`, no redundant `title`, no positive `tabindex`, all on `the_content`, F8), `Fixes\Labels` (the search field and the comment fields, F8), `Fixes\ReadMore` (the post title in "read more" links, F8) and `Archives` (the term and post-type archive rows and their inventory batches, F10). The Alt text column and the search of F12 are in `src/Admin/MediaColumns.php`, part of `Admin\Screen`'s family (it adds no tab). The preview of the six fixes is in `src/Fixes/Preview.php`, used by the three fix classes. Routes for F9 are in `src/Rest/EditorRoutes.php`. Components after v0.2: 23.
+- **New components** (6; CORE excluded): `Editor\Panel` (the block editor's sidebar panel and the classic editor's box, F9), `Editor\PostReport` (the page's stored findings and the post's images without alt text, F9), `Fixes\ContentFixes` (no `target`, no redundant `title`, no positive `tabindex`, all on `the_content`, F8), `Fixes\Labels` (the search field and the comment fields, F8), `Fixes\ReadMore` (the post title in "read more" links, F8) and `Archives` (the term and post-type archive rows and their inventory batches, F10). The Alt text column and the search of F12 are in `src/Admin/MediaColumns.php`, part of `Admin\Screen`'s family (it adds no tab). The preview of the six fixes is in `src/Fixes/Preview.php`, used by the three fix classes. Routes for F9 are in `src/Rest/EditorRoutes.php`. Components after v0.2: 23; `IgnoreNotes` (notes on ignored findings, F4) makes 24.
 - **Existing components that change:** `Inventory` (a third phase of batches, after the posts, calls `Archives`), `Scan\State` (the scan's `width`), `Scan\Results` (stores the page's `scan_width`), `Pages` (the two new `object_type` values and the cap order), `Fixes\Registry` (six more slugs), `Admin\FixesTab` (six more fixes, each with its own Preview), `Admin\PageView`, `Admin\PagesTable` (the width and the archive types), `Status` (the width in the green line), `Cli\Rows` (the `type` and `width` columns), `assets/admin-scan.js` (the frame's width) and `Lifecycle` (the migration).
 - **Scripts:** `assets/editor.js`, plain JavaScript on WordPress's `wp.*` script globals (no build step; the committed file is what ships), loaded on the post edit screens only and only for a user who has the screen's capability; `assets/editor-classic.js` for the classic box and `assets/editor-scan.js`, the single-page scan both editor scripts share (plain JavaScript, no build step). Neither is loaded on any front-end page.
 - **Table `{prefix}perfa11y_pages`, v0.2:** `object_type` also holds `term` (a term archive; `object_subtype` is the taxonomy, `object_id` the term id) and `archive` (a post type's archive; `object_subtype` is the post type, `object_id` 0), both within the column's 8 characters. One column is added: `scan_width` SMALLINT UNSIGNED, default 1280, the frame width of the page's last scan. No index. The findings table does not change.

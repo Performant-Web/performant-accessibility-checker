@@ -29,7 +29,7 @@ final class Lifecycle {
 	/**
 	 * Options removed on uninstall unless "Keep data" is ticked.
 	 */
-	public const OPTIONS_KEPT_WITH_KEEP_DATA = array( 'perfa11y_fixes', 'perfa11y_ignored_rules', 'perfa11y_log' );
+	public const OPTIONS_KEPT_WITH_KEEP_DATA = array( 'perfa11y_fixes', 'perfa11y_ignored_rules', 'perfa11y_ignore_notes', 'perfa11y_log' );
 
 	/**
 	 * Options removed on uninstall whatever "Keep data" says.

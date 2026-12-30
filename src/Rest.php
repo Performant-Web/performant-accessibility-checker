@@ -87,6 +87,18 @@ final class Rest {
 			),
 		);
 		self::register_posts( self::class, $routes );
+		self::register_posts(
+			IgnoreNotes::class,
+			array(
+				'/ignore-note' => array(
+					'route',
+					array( 'note' => self::required_arg( 'string' ) ) + array(
+						'id'   => array( 'type' => 'integer' ),
+						'rule' => array( 'type' => 'string' ),
+					),
+				),
+			)
+		);
 		register_rest_route(
 			self::NAMESPACE_,
 			'/status',

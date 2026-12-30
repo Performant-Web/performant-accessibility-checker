@@ -130,6 +130,12 @@ class LifecycleTest extends WP_UnitTestCase {
 	private function store_everything(): int {
 		Lifecycle::activate( false );
 		update_option( 'perfa11y_ignored_rules', array( 'image-alt' ) );
+		$note = array(
+			'note' => 'x',
+			'user' => 1,
+			'time' => 1,
+		);
+		update_option( 'perfa11y_ignore_notes', array( 'rule:image-alt' => $note ), false );
 		update_option( 'perfa11y_state', '{}', false );
 		$id = self::factory()->attachment->create_object(
 			array(
@@ -166,6 +172,7 @@ class LifecycleTest extends WP_UnitTestCase {
 
 		$this->assertCount( 2, $this->our_tables() );
 		$this->assertSame( array( 'image-alt' ), get_option( 'perfa11y_ignored_rules' ) );
+		$this->assertArrayHasKey( 'rule:image-alt', get_option( 'perfa11y_ignore_notes' ) );
 		$this->assertSame( array( 'alt-from-library' ), get_option( 'perfa11y_fixes' ) );
 		$this->assertSame( '1', get_post_meta( $id, '_perfa11y_decorative', true ) );
 		$this->assertFalse( get_option( 'perfa11y_state' ) );
