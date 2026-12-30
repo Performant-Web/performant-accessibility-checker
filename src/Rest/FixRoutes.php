@@ -9,6 +9,7 @@ namespace Performant\AccessibilityChecker\Rest;
 
 use Performant\AccessibilityChecker\Core\Events;
 use Performant\AccessibilityChecker\Fixes\AltFromLibrary;
+use Performant\AccessibilityChecker\Fixes\PageFixes;
 use Performant\AccessibilityChecker\Fixes\Preview;
 use Performant\AccessibilityChecker\Fixes\Registry;
 use Performant\AccessibilityChecker\Rest;
@@ -64,8 +65,15 @@ final class FixRoutes {
 		if ( ! isset( Registry::FIXES[ $slug ] ) ) {
 			return Rest::error( 'perfa11y_unknown_fix', 404, __( 'This fix does not exist.', 'performant-accessibility-checker' ) );
 		}
+		if ( self::unavailable( $slug, true ) ) {
+			return self::unavailable_error();
+		}
 		$answer = 'alt-from-library' === $slug ? AltFromLibrary::preview() : Preview::for( $slug );
-		return new WP_REST_Response( $answer + array( 'on' => Registry::is_on( $slug ) ) );
+		$extra  = array( 'on' => Registry::is_on( $slug ) );
+		if ( PageFixes::class === Registry::FIXES[ $slug ] ) {
+			$extra['available'] = true; // The unavailable case answered 409 above.
+		}
+		return new WP_REST_Response( $answer + $extra );
 	}
 
 	/**
@@ -85,6 +93,9 @@ final class FixRoutes {
 			return Rest::error( 'perfa11y_unknown_fix', 400, __( 'This fix does not exist.', 'performant-accessibility-checker' ) );
 		}
 		$on = (bool) $request['on'];
+		if ( self::unavailable( $fix, $on ) ) {
+			return self::unavailable_error();
+		}
 		if ( Registry::is_on( $fix ) !== $on ) {
 			Registry::set( $fix, $on );
 			Events::record(
@@ -101,5 +112,22 @@ final class FixRoutes {
 				'on'  => $on,
 			)
 		);
+	}
+
+	/**
+	 * Whether a page-wide fix is wanted on a site that cannot run it.
+	 *
+	 * @param string $slug Fix slug.
+	 * @param bool   $on   Whether it is being switched on (or previewed).
+	 */
+	private static function unavailable( string $slug, bool $on ): bool {
+		return $on && PageFixes::class === Registry::FIXES[ $slug ] && ! PageFixes::available();
+	}
+
+	/**
+	 * The 409 for a page-wide fix without WordPress 6.9.
+	 */
+	private static function unavailable_error(): WP_Error {
+		return Rest::error( 'perfa11y_fix_unavailable', 409, __( 'Needs WordPress 6.9.', 'performant-accessibility-checker' ) );
 	}
 }

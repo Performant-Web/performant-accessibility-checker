@@ -75,6 +75,9 @@ final class Preview {
 	 * @return array<string,mixed>
 	 */
 	public static function for( string $slug ): array {
+		if ( PagePreview::handles( $slug ) ) {
+			return PagePreview::for( $slug );
+		}
 		switch ( $slug ) {
 			case 'search-label':
 				return self::search();
