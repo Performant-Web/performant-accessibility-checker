@@ -152,9 +152,9 @@ The plugin does the whole job for one site, and all of it is free: no account, n
 - **Alt text written by AI or made from file names** (STANDARDS N5; Must never 3). A description has to come from someone who has seen the image.
 - **Scans on a schedule or in the background.** The checks need a real browser to measure contrast and layout, so a scan runs while the owner's tab is open. WP-CLI reads results and cannot start a scan.
 - **An accessibility statement generator.** A statement is the owner's own declaration about their site. The readme's FAQ points to W3C's free generator.
-- **The other fixes on the parity table** (skip link, `lang`, labels, focus outline and the rest): later, one switch each, through the same mechanism as F6.
-- **Results inside the block or classic editor, and highlighting on the front end:** later.
-- **Scanning as a logged-in user, at a phone's width, or pages that are not posts** (term, date and author archives, search results, a cart with items in it): later. v0.1 scans each page once, logged out, in a frame 1,280 pixels wide.
+- **The other fixes on the parity table:** six of them are v0.2 (F8, in "Scope in v0.2"); the `lang`/`dir` and scalable-viewport fixes are v0.3 (§4). **Not doing:** a skip link, focus outline, underlined links, a new-tab warning and an empty-search error (Must never 1).
+- **Results inside the block or classic editor** are v0.2 (F9). **Highlighting on the front end** is "Show on page" in the page view, v0.3 (§4). Nothing is shown on a page a visitor gets, and there is no admin-bar toggle.
+- **Pages that are not posts, or a phone's width:** term, post type and author archives are v0.2 (F10); a phone's width is v0.2 (F11). **Date archives and search results** are not doing (see "Not doing in v0.2"). **A cart with items in it:** not doing, because the scan request renders a logged-out view with no cart (Must never 8). v0.1 scans each page once, logged out, in a frame 1,280 pixels wide.
 - **Scanning as a logged-in user: not doing, in any version** (decided 2026-12-30). The token would have to sign a request in, which Must never 8 forbids, and logged-in pages carry personal data that Must never 5 keeps out of stored snippets.
 - **Readability scores and level AAA checks.** v0.1 covers levels A and AA and axe-core's best practices.
 - **Checking PDFs, video captions or audio.** axe-core reads HTML.
