@@ -177,6 +177,31 @@ class AuthorArchivesTest extends WP_UnitTestCase {
 		$this->assertSame( array( $b ), array_map( 'intval', array_keys( $this->authors() ) ) );
 	}
 
+	public function test_with_room_for_3_the_two_term_archives_come_first_then_one_author(): void {
+		remove_filter( 'perfa11y_taxonomies', '__return_empty_array' );
+		add_filter( 'perfa11y_max_pages', static fn() => 23 ); // The home page and 19 posts leave room for 3 archives.
+		$cats = self::factory()->category->create_many( 2 );
+		$u1   = $this->user();
+		$u2   = $this->user();
+		for ( $i = 0; $i < 19; $i++ ) {
+			self::factory()->post->create(
+				array(
+					'post_author'   => 0 === $i % 2 ? $u1 : $u2,
+					'post_category' => array( $cats[ $i % 2 ] ),
+				)
+			);
+		}
+
+		$this->run_scan();
+
+		// The page list orders by rank (SPEC F1), so display order is by date. Here the cap decides which archives
+		// get a row: both term archives are read before any author, leaving room for exactly one author.
+		global $wpdb;
+		$this->assertSame( 2, (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Lifecycle::table( 'pages' ) . " WHERE object_type = 'term'" ) );
+		$this->assertSame( 1, count( $this->authors() ) );
+		$this->assertSame( 23, (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Lifecycle::table( 'pages' ) ) );
+	}
+
 	public function test_500_authors_take_one_archive_call_of_8_queries_or_fewer(): void {
 		global $wpdb;
 		$ids = self::factory()->user->create_many( 500, array( 'role' => 'author' ) );

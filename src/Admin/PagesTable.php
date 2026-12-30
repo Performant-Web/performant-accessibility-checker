@@ -211,8 +211,7 @@ final class PagesTable extends WP_List_Table {
 		}
 		if ( 'author' === $type && $id > 0 ) {
 			$user = get_userdata( $id );
-			/* translators: %s: the author's display name. */
-			return $user ? sprintf( __( 'Author archive: %s', 'performant-accessibility-checker' ), $user->display_name ) : '';
+			return $user ? (string) $user->display_name : '';
 		}
 		if ( 'archive' === $type ) {
 			$object = get_post_type_object( (string) $row['object_subtype'] );
