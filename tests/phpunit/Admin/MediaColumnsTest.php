@@ -125,11 +125,9 @@ class MediaColumnsTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Run the attachment query the grid view and the media modal send, inside the query-attachments action.
+	 * Run an attachment query from a callback on the query-attachments action, so our hooks see doing_action().
 	 *
-	 * The browser's request goes through core's handler, which runs the same WP_Query. Here the query is
-	 * run from a callback on that action, so it is the one our hooks see (doing_action), and the test
-	 * reads the ids directly instead of parsing a JSON response.
+	 * This is a unit test of is_search(). It does not run core's handler: MediaAjaxTest does that.
 	 *
 	 * @param array<string,mixed> $args       The query arguments.
 	 * @param bool                $with_hooks Whether our hooks are on for this request.
@@ -156,7 +154,7 @@ class MediaColumnsTest extends WP_UnitTestCase {
 		return $found;
 	}
 
-	public function test_ajax_search_matches_alt_and_title(): void {
+	public function test_action_query_matches_alt_and_title(): void {
 		$alt   = $this->image( 'one', 'Red kettle' );
 		$title = $this->image( 'Kettle' );
 		$other = $this->image( 'two', 'A hat' );
@@ -167,7 +165,7 @@ class MediaColumnsTest extends WP_UnitTestCase {
 		$this->assertCount( 2, $found );
 	}
 
-	public function test_ajax_user_without_capability_gets_title_match_only(): void {
+	public function test_action_query_by_user_without_capability_gets_title_match_only(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		$alt   = $this->image( 'one', 'Red kettle' );
 		$title = $this->image( 'Kettle' );
@@ -176,7 +174,7 @@ class MediaColumnsTest extends WP_UnitTestCase {
 		$this->assertNotContains( $alt, $found );
 	}
 
-	public function test_ajax_query_without_search_is_unchanged(): void {
+	public function test_action_query_without_search_is_unchanged(): void {
 		$this->image( 'one', 'Red kettle' );
 		$this->image( 'Kettle' );
 		$with = $this->ajax_query( array( 'post_mime_type' => 'image' ) );
