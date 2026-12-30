@@ -379,6 +379,30 @@ class PagesTableTest extends WP_UnitTestCase {
 		$this->assertEqualSets( array( 'http://e.test/p1/', 'http://e.test/p2/' ), $this->urls( array( 'post_type' => 'post' ) ) );
 	}
 
+	public function test_author_filter_lists_only_author_rows_with_the_display_name(): void {
+		$user = self::factory()->user->create_and_get( array( 'display_name' => 'Ada Writer' ) );
+		$this->row(
+			'http://e.test/p/',
+			array(
+				'object_type'    => 'post',
+				'object_subtype' => 'post',
+				'object_id'      => 1,
+			)
+		);
+		$this->row(
+			'http://e.test/au/',
+			array(
+				'object_type' => 'author',
+				'object_id'   => $user->ID,
+			)
+		);
+		$this->assertSame( array( 'http://e.test/au/' ), $this->urls( array( 'post_type' => 'author' ) ) );
+		$_GET = array( 'post_type' => 'author' );
+		$html = $this->html();
+		$this->assertStringContainsString( 'Ada Writer', $html );
+		$this->assertStringNotContainsString( 'Author archive: Ada Writer', $html );
+	}
+
 	public function test_a_term_row_shows_the_term_not_the_post_with_the_same_id(): void {
 		$_GET = array();
 		$term = self::factory()->category->create_and_get( array( 'name' => 'Tidings' ) );

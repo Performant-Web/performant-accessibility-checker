@@ -89,6 +89,10 @@ final class PageView {
 		$title = $page['is_home'] ? __( 'Home page', 'performant-accessibility-checker' ) : '';
 		if ( '' === $title ) {
 			$title = PagesTable::row_title( $page );
+			if ( '' !== $title && 'author' === $page['object_type'] ) {
+				/* translators: %s: the author's display name. */
+				$title = sprintf( __( 'Author archive: %s', 'performant-accessibility-checker' ), $title );
+			}
 		}
 		$labels  = PageStatus::labels();
 		$scanned = '—';
