@@ -75,6 +75,20 @@ class RegistryTest extends WP_UnitTestCase {
 		delete_option( 'perfa11y_fixes' );
 	}
 
+	public function test_page_fixes_listed_and_hooked_only_when_available(): void {
+		$this->assertSame( \Performant\AccessibilityChecker\Fixes\PageFixes::class, Registry::FIXES['lang-dir'] );
+		$this->assertSame( \Performant\AccessibilityChecker\Fixes\PageFixes::class, Registry::FIXES['scalable-viewport'] );
+		update_option( 'perfa11y_fixes', array( 'lang-dir', 'scalable-viewport' ), true );
+		add_filter( 'perfa11y_page_fixes_available', '__return_false' );
+		Registry::boot();
+		$this->assertFalse( has_filter( 'wp_template_enhancement_output_buffer' ) );
+		remove_all_filters( 'perfa11y_page_fixes_available' );
+		Registry::boot();
+		$this->assertNotFalse( has_filter( 'wp_template_enhancement_output_buffer' ) );
+		remove_all_filters( 'wp_template_enhancement_output_buffer' );
+		delete_option( 'perfa11y_fixes' );
+	}
+
 	public function test_content_slugs_are_known(): void {
 		foreach ( array( 'no-target', 'no-redundant-title', 'no-positive-tabindex' ) as $slug ) {
 			$this->assertSame( ContentFixes::class, Registry::FIXES[ $slug ] );
