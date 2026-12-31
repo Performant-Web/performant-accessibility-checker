@@ -1,6 +1,7 @@
 import { request as playwrightRequest } from '@playwright/test';
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { wpCli } from './utils/debug-log';
+import { accessibilityLab } from './utils/lab';
 
 // SPEC §12 P4 and Must never 1 and 5: with every fix off, and with the fix on, a visitor's page has no
 // script, style or element of ours, and no cookie and no browser storage is written; a scan request
@@ -110,5 +111,31 @@ test.describe( 'Must never 1 and 5: nothing of ours reaches a visitor', () => {
 		expect( await page.evaluate( () => [ ...Object.keys( localStorage ), ...Object.keys( sessionStorage ) ].filter( ( k ) => /perfa11y/i.test( k ) ) ), 'browser storage of ours' ).toEqual( [] );
 		expect( ( await context.cookies() ).filter( ( c ) => OURS.test( c.name ) ), 'cookies of ours' ).toEqual( [] );
 		await context.close();
+	} );
+} );
+
+// SPEC F13 and §10: the page-wide lang fix reaches the lab's own page through core's template output
+// buffer, so the real request gets `lang` on `<html>` (the "Reported, not seen" part of #196).
+test.describe( 'F13: lang-dir on a lab page', () => {
+	test.beforeAll( () => {
+		accessibilityLab( 'on' );
+	} );
+
+	test.afterAll( async ( { requestUtils } ) => {
+		await setFix( requestUtils, false );
+		accessibilityLab( 'off' );
+	} );
+
+	test( '/lab-six/ with lang-dir on: the first <html> tag has lang="en-US", logged out', async ( { requestUtils, baseURL } ) => {
+		await requestUtils.rest( { method: 'POST', path: '/performant-a11y/v1/fixes', data: { fix: 'lang-dir', on: true } } );
+		const visitor = await playwrightRequest.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
+		try {
+			const response = await visitor.get( '/lab-six/' );
+			expect( response.status() ).toBe( 200 );
+			const body = await response.text();
+			expect( body.match( /<html[^>]*>/ )?.[ 0 ] ).toBe( '<html lang="en-US">' );
+		} finally {
+			await visitor.dispose();
+		}
 	} );
 } );

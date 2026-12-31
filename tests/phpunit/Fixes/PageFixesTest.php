@@ -8,6 +8,8 @@
 namespace Performant\AccessibilityChecker\Tests\Fixes;
 
 use Performant\AccessibilityChecker\Fixes\PageFixes;
+use Performant\AccessibilityChecker\Fixes\Registry;
+use ReflectionProperty;
 use WP_UnitTestCase;
 
 /**
@@ -24,9 +26,25 @@ class PageFixesTest extends WP_UnitTestCase {
 		return PageFixes::apply( $html, array( 'scalable-viewport' ) )['html'];
 	}
 
+	/**
+	 * The text direction of the locale before the test, restored in tear_down().
+	 *
+	 * @var string
+	 */
+	private string $direction = 'ltr';
+
+	public function set_up(): void {
+		parent::set_up();
+		$this->direction = $GLOBALS['wp_locale']->text_direction;
+	}
+
 	public function tear_down(): void {
 		remove_all_filters( 'wp_template_enhancement_output_buffer' );
 		remove_all_filters( 'perfa11y_page_fixes_available' );
+		// PageFixes keeps the slugs it was hooked with for the process; no test may leave one behind.
+		( new ReflectionProperty( PageFixes::class, 'slugs' ) )->setValue( null, array() );
+		delete_option( 'perfa11y_fixes' );
+		$GLOBALS['wp_locale']->text_direction = $this->direction;
 		parent::tear_down();
 	}
 
@@ -45,7 +63,6 @@ class PageFixesTest extends WP_UnitTestCase {
 		$GLOBALS['wp_locale']->text_direction = 'rtl';
 		$this->assertStringContainsString( 'dir="rtl"', $this->lang( '<html lang="ar"><body>' ) );
 		$this->assertStringContainsString( 'dir="ltr"', $this->lang( '<html lang="ar" dir="ltr"><body>' ) );
-		$GLOBALS['wp_locale']->text_direction = 'ltr';
 	}
 
 	public function test_viewport_zoom_blockers_are_dropped(): void {
@@ -89,5 +106,22 @@ class PageFixesTest extends WP_UnitTestCase {
 		$out    = $this->lang( '<!doctype html><html><head><title>x</title></head><body>' );
 		$this->assertStringContainsString( '<html lang="en-US"', $out );
 		$this->assertSame( $before, $wpdb->num_queries );
+	}
+
+	/**
+	 * The start of lab-six as the lab prints it (tests/e2e/fixtures/a11y-lab.php), through core's filter
+	 * with the switch on: the page gets its language, and our code makes no query.
+	 */
+	public function test_lab_six_document_gets_lang_with_no_queries(): void {
+		Registry::set( 'lang-dir', true );
+		wp_cache_delete( 'alloptions', 'options' );
+		Registry::boot();
+		$html = "<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>Lab six</title>\n</head>\n<body>\n";
+		global $wpdb;
+		$before = $wpdb->num_queries;
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core's hook, called as core does.
+		$out = apply_filters( 'wp_template_enhancement_output_buffer', $html, $html );
+		$this->assertSame( $before, $wpdb->num_queries );
+		$this->assertStringContainsString( '<html lang="en-US"', $out );
 	}
 }

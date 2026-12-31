@@ -499,7 +499,7 @@ Out of scope: editing in the column; sorting by alt text; an Alt text column in 
 - `lang-dir`: only when the first tag is `HTML`. A missing or blank `lang` is set to `get_bloginfo( 'language' )`; when `is_rtl()` and `dir` is missing, `dir="rtl"`. A non-empty `lang` and any `dir` stay. A first tag that is not `HTML` leaves the response unchanged.
 - `scalable-viewport`: each `META` before `BODY` named `viewport` (any case): drop `user-scalable` of `no` or `0`, and `maximum-scale` below 5; keep the other entries in order, joined with `, `. A tag with nothing to drop is untouched. No viewport tag is ever added.
 - Applies in scan requests too (F6). Nothing is written to the database.
-- [ ] Given `<html class="x">` on an `en_US` site with `lang-dir` on, then it gets `lang="en-US"`; `lang="fr"` is unchanged.
+- [ ] Given `<html class="x">` on an `en_US` site with `lang-dir` on, then it gets `lang="en-US"` (the Tag Processor puts it first: `<html lang="en-US" class="x">`); `lang="fr"` is unchanged.
 - [ ] Given `maximum-scale=1, user-scalable=no` with `scalable-viewport` on, then both entries are gone and the rest stays.
 - [ ] Given a WordPress without the start function, then neither slug is hooked.
 
@@ -612,7 +612,7 @@ There are no transients and no scheduled events.
 
 ### v0.2 design additions
 
-- **New components** (7; CORE excluded): `Editor\Panel` (the block editor's sidebar panel and the classic editor's box, F9), `Editor\PostReport` (the page's stored findings and the post's images without alt text, F9), `Fixes\ContentFixes` (no `target`, no redundant `title`, no positive `tabindex`, all on `the_content`, F8), `Fixes\Labels` (the search field and the comment fields, F8), `Fixes\ReadMore` (the post title in "read more" links, F8) and `Archives` (the term and post-type archive rows and their inventory batches, F10) and `AuthorArchives` (the author archive rows, called by `Archives`, F10). The Alt text column and the search of F12 are in `src/Admin/MediaColumns.php`, part of `Admin\Screen`'s family (it adds no tab). The preview of the six fixes is in `src/Fixes/Preview.php`, used by the three fix classes. Routes for F9 are in `src/Rest/EditorRoutes.php`. Components after v0.2: 24; `Fixes\PagePreview` (the page-wide fixes' previews, F13) adds one; `Fixes\PageFixes` (lang, dir and a scalable viewport, F13) makes it 25 once v0.3 lands; `IgnoreNotes` (notes on ignored findings, F4) makes 25; `Admin\NoteLine` (the note line and button) makes 26.
+- **New components** (7; CORE excluded): `Editor\Panel` (the block editor's sidebar panel and the classic editor's box, F9), `Editor\PostReport` (the page's stored findings and the post's images without alt text, F9), `Fixes\ContentFixes` (no `target`, no redundant `title`, no positive `tabindex`, all on `the_content`, F8), `Fixes\Labels` (the search field and the comment fields, F8), `Fixes\ReadMore` (the post title in "read more" links, F8) and `Archives` (the term and post-type archive rows and their inventory batches, F10) and `AuthorArchives` (the author archive rows, called by `Archives`, F10). The Alt text column and the search of F12 are in `src/Admin/MediaColumns.php`, part of `Admin\Screen`'s family (it adds no tab). The preview of the six fixes is in `src/Fixes/Preview.php`, used by the three fix classes. Routes for F9 are in `src/Rest/EditorRoutes.php`. Components after v0.2: 24; `IgnoreNotes` and `Admin\NoteLine` (notes on ignored findings, F4) make 26.
 - **Existing components that change:** `Inventory` (a third phase of batches, after the posts, calls `Archives`), `Scan\State` (the scan's `width`), `Scan\Results` (stores the page's `scan_width`), `Pages` (the three new `object_type` values, `term`, `archive` and `author`, and the cap order), `Fixes\Registry` (six more slugs), `Admin\FixesTab` (six more fixes, each with its own Preview), `Admin\PageView`, `Admin\PagesTable` (the width and the archive types, `author` among them), `Status` (the width in the green line), `Cli\Rows` (the `type` and `width` columns; `author` is one of the archive types), `assets/admin-scan.js` (the frame's width) and `Lifecycle` (the migration).
 - **Scripts:** `assets/editor.js`, plain JavaScript on WordPress's `wp.*` script globals (no build step; the committed file is what ships), loaded on the post edit screens only and only for a user who has the screen's capability; `assets/editor-classic.js` for the classic box and `assets/editor-scan.js`, the single-page scan both editor scripts share (plain JavaScript, no build step). Neither is loaded on any front-end page.
 - **Table `{prefix}perfa11y_pages`, v0.2:** `object_type` also holds `term` (a term archive; `object_subtype` is the taxonomy, `object_id` the term id) and `archive` (a post type's archive; `object_subtype` is the post type, `object_id` 0) and `author` (an author archive; `object_subtype` empty, `object_id` the user id), all within the column's 8 characters. One column is added: `scan_width` SMALLINT UNSIGNED, default 1280, the frame width of the page's last scan. No index. The findings table does not change.
@@ -638,6 +638,16 @@ There are no transients and no scheduled events.
 | `src/Archives.php`, `src/AuthorArchives.php` | F10, F1 | administrator |
 | `src/Admin/MediaColumns.php` | F12 | administrator |
 | the existing scan components | F11 | administrator |
+
+### v0.3 design additions
+
+- **New components** (2; CORE excluded): `Fixes\PageFixes` (`lang`, `dir` and a scalable viewport on core's template output buffer, F13) and `Fixes\PagePreview` (their previews from the stored findings, F13). `Admin\FixCard` stays in `Admin\Screen`'s family, as `Admin\MediaColumns` does, and is not counted. Components after v0.3: 28.
+- **Lab, v0.3:** `tests/e2e/fixtures/a11y-lab.php` starts core's template output buffer (`wp_start_template_enhancement_output_buffer()`, when it exists) before it prints a lab page, because core starts that buffer only before a theme's template is included. A test-only change; nothing in `src/` changes for it.
+- **Component → flows map, v0.3.**
+
+| Component (path) | Flows (§8) | Roles |
+| --- | --- | --- |
+| `src/Fixes/PageFixes.php`, `src/Fixes/PagePreview.php` | F13 | administrator, logged-out visitor (the page's HTML) |
 
 ## 10. Performance budget
 
