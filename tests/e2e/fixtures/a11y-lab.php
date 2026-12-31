@@ -163,6 +163,11 @@ function perfa11y_lab_template(): void {
 	if ( 'lab-500' === $slug ) {
 		status_header( 500 );
 	}
+	// Core starts its template output buffer just before a theme's template is included, which a lab
+	// page never does; start it here so a lab page gets the page-wide fixes of SPEC F13 as a theme's does.
+	if ( function_exists( 'wp_start_template_enhancement_output_buffer' ) ) {
+		wp_start_template_enhancement_output_buffer();
+	}
 	perfa11y_lab_print( $slug );
 	exit;
 }
