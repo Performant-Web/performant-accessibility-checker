@@ -9,8 +9,8 @@ import { accessibilityLab } from './utils/lab';
 const FIX = 'alt-from-library';
 const OURS = /performant-accessibility-checker|perfa11y/i;
 
-async function setFix( requestUtils: { rest: ( o: object ) => Promise< unknown > }, on: boolean ): Promise< void > {
-	await requestUtils.rest( { method: 'POST', path: '/performant-a11y/v1/fixes', data: { fix: FIX, on } } );
+async function setFix( requestUtils: { rest: ( o: object ) => Promise< unknown > }, fix: string, on: boolean ): Promise< void > {
+	await requestUtils.rest( { method: 'POST', path: '/performant-a11y/v1/fixes', data: { fix, on } } );
 }
 
 test.describe( 'Must never 1 and 5: nothing of ours reaches a visitor', () => {
@@ -32,7 +32,7 @@ test.describe( 'Must never 1 and 5: nothing of ours reaches a visitor', () => {
 	} );
 
 	test.afterAll( async ( { requestUtils } ) => {
-		await setFix( requestUtils, false );
+		await setFix( requestUtils, FIX, false );
 		// Only the row the scan test made for this post, and even when that test failed halfway.
 		wpCli( `eval 'global $wpdb; $wpdb->delete( $wpdb->prefix . "perfa11y_pages", array( "url" => get_permalink( ${ postId } ) ) );'` );
 		await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/posts/${ postId }`, params: { force: true } } );
@@ -67,7 +67,7 @@ test.describe( 'Must never 1 and 5: nothing of ours reaches a visitor', () => {
 
 	for ( const on of [ false, true ] ) {
 		test( `the fix ${ on ? 'on' : 'off' }: no script, style or element of ours, no cookie, no storage`, async ( { requestUtils, browser, baseURL } ) => {
-			await setFix( requestUtils, on );
+			await setFix( requestUtils, FIX, on );
 			const context = await browser.newContext( { storageState: { cookies: [], origins: [] }, baseURL } );
 			const page = await context.newPage();
 			const response = await page.goto( postUrl );
@@ -122,12 +122,16 @@ test.describe( 'F13: lang-dir on a lab page', () => {
 	} );
 
 	test.afterAll( async ( { requestUtils } ) => {
-		await setFix( requestUtils, false );
+		await setFix( requestUtils, 'lang-dir', false );
 		accessibilityLab( 'off' );
+		// The stored list is the enabled slugs; empty output means the option is absent, so nothing is on.
+		const stored = wpCli( 'option get perfa11y_fixes --format=json' ).trim();
+		const enabled: string[] = stored ? JSON.parse( stored ) : [];
+		expect( enabled, 'fixes still on after the F13 cleanup' ).not.toContain( 'lang-dir' );
 	} );
 
 	test( '/lab-six/ with lang-dir on: the first <html> tag has lang="en-US", logged out', async ( { requestUtils, baseURL } ) => {
-		await requestUtils.rest( { method: 'POST', path: '/performant-a11y/v1/fixes', data: { fix: 'lang-dir', on: true } } );
+		await setFix( requestUtils, 'lang-dir', true );
 		const visitor = await playwrightRequest.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
 		try {
 			const response = await visitor.get( '/lab-six/' );
