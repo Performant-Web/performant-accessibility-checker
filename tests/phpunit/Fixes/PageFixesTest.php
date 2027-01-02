@@ -115,6 +115,8 @@ class PageFixesTest extends WP_UnitTestCase {
 	public function test_lab_six_document_gets_lang_with_no_queries(): void {
 		Registry::set( 'lang-dir', true );
 		wp_cache_delete( 'alloptions', 'options' );
+		// Forced on: the real check needs WordPress 6.9, and the nightly also runs 6.8. tear_down() removes it.
+		add_filter( 'perfa11y_page_fixes_available', '__return_true' );
 		Registry::boot();
 		$html = "<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>Lab six</title>\n</head>\n<body>\n";
 		global $wpdb;

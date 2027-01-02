@@ -26,6 +26,7 @@ class FixesTabTest extends WP_UnitTestCase {
 
 	public function tear_down() {
 		$_GET = array();
+		remove_all_filters( 'perfa11y_page_fixes_available' );
 		delete_option( Registry::OPTION );
 		parent::tear_down();
 	}
@@ -154,6 +155,8 @@ class FixesTabTest extends WP_UnitTestCase {
 				'ignored' => 0,
 			)
 		);
+		// The preview and its switch exist only where core can run the fix (6.9+); the nightly also runs 6.8.
+		add_filter( 'perfa11y_page_fixes_available', '__return_true' );
 		$_GET['preview'] = 'lang-dir';
 		$html            = $this->tab();
 		$this->assertStringContainsString( '1 page would change', $html );
@@ -165,6 +168,7 @@ class FixesTabTest extends WP_UnitTestCase {
 	}
 
 	public function test_page_fix_preview_before_any_scan_says_to_scan_first(): void {
+		add_filter( 'perfa11y_page_fixes_available', '__return_true' );
 		$_GET['preview'] = 'scalable-viewport';
 		$html            = $this->tab();
 		$this->assertStringContainsString( 'Scan the site first: this preview uses the scan&#039;s findings.', $html );
