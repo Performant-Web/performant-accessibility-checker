@@ -105,19 +105,20 @@ final class PageFixes {
 		$before = self::open_tag( $tags );
 		$lang   = $tags->get_attribute( 'lang' );
 		$dir    = $tags->get_attribute( 'dir' );
-		$edited = false;
+		$set    = array();
 		if ( ! is_string( $lang ) || '' === trim( $lang ) ) {
-			$tags->set_attribute( 'lang', get_bloginfo( 'language' ) );
-			$edited = true;
+			$set['lang'] = get_bloginfo( 'language' );
 		}
 		if ( null === $dir && is_rtl() ) {
-			$tags->set_attribute( 'dir', 'rtl' );
-			$edited = true;
+			$set['dir'] = 'rtl';
 		}
-		if ( $edited ) {
+		foreach ( $set as $name => $value ) {
+			$tags->set_attribute( $name, $value );
+		}
+		if ( $set ) {
 			$changed[] = array(
 				'before' => $before,
-				'after'  => self::open_tag( $tags ),
+				'after'  => self::open_tag( $tags, $set ),
 			);
 		}
 	}
@@ -155,23 +156,28 @@ final class PageFixes {
 			return;
 		}
 		$before = self::open_tag( $tags );
-		$tags->set_attribute( 'content', implode( ', ', $keep ) );
+		$set    = array( 'content' => implode( ', ', $keep ) );
+		$tags->set_attribute( 'content', $set['content'] );
 		$changed[] = array(
 			'before' => $before,
-			'after'  => self::open_tag( $tags ),
+			'after'  => self::open_tag( $tags, $set ),
 		);
 	}
 
 	/**
-	 * The current start tag as it would be written now.
+	 * The current start tag as it would be written now. The attributes just set are passed in:
+	 * before WordPress 6.9 the processor does not list an attribute that is still queued to be added.
 	 *
 	 * @param WP_HTML_Tag_Processor $tags Processor.
+	 * @param array<string,string>  $set  Attributes set on this tag and not yet written, new ones first.
 	 */
-	private static function open_tag( WP_HTML_Tag_Processor $tags ): string {
-		$name = strtolower( (string) $tags->get_tag() );
-		$out  = '<' . $name;
-		foreach ( (array) $tags->get_attribute_names_with_prefix( '' ) as $attr ) {
-			$value = $tags->get_attribute( $attr );
+	private static function open_tag( WP_HTML_Tag_Processor $tags, array $set = array() ): string {
+		$name  = strtolower( (string) $tags->get_tag() );
+		$out   = '<' . $name;
+		$have  = (array) $tags->get_attribute_names_with_prefix( '' );
+		$names = array_merge( array_diff( array_keys( $set ), $have ), $have );
+		foreach ( $names as $attr ) {
+			$value = $set[ $attr ] ?? $tags->get_attribute( $attr );
 			$out  .= true === $value ? ' ' . $attr : ' ' . $attr . '="' . esc_attr( (string) $value ) . '"';
 		}
 		return $out . '>';

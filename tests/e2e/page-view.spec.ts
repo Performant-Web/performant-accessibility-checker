@@ -58,12 +58,17 @@ test.describe( 'F4 the page view', () => {
 		await open.getByRole( 'button', { name: 'Add note' } ).click();
 		await expect( page.getByLabel( 'Note', { exact: true } ) ).toBeFocused();
 		await page.getByLabel( 'Note', { exact: true } ).fill( 'Theme bug, reported' );
+		// Saving reloads the page: wait for it, or the next click can land on the old page.
+		const reloaded = page.waitForEvent( 'load' );
 		await page.getByRole( 'button', { name: 'Save note' } ).click();
+		await reloaded;
 		await page.getByText( 'Ignored (1)' ).click();
 		await expect( open.getByText( /Note: Theme bug, reported — .+, / ) ).toBeVisible();
 		await open.getByRole( 'button', { name: 'Edit note' } ).click();
 		await page.getByLabel( 'Note', { exact: true } ).fill( '' );
+		const reloadedAgain = page.waitForEvent( 'load' );
 		await page.getByRole( 'button', { name: 'Save note' } ).click();
+		await reloadedAgain;
 		await page.getByText( 'Ignored (1)' ).click();
 		await expect( open.getByText( /^Note: / ) ).toHaveCount( 0 );
 		await open.getByRole( 'button', { name: 'Stop ignoring' } ).click();
