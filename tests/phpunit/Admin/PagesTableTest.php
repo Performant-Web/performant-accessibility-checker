@@ -242,8 +242,7 @@ class PagesTableTest extends WP_UnitTestCase {
 	private function status_cell(): string {
 		$table = new PagesTable();
 		$table->prepare_items();
-		$method = new \ReflectionMethod( PagesTable::class, 'column_status' );
-		$method->setAccessible( true );
+		$method = perfa11y_accessible( new \ReflectionMethod( PagesTable::class, 'column_status' ) );
 		return trim( wp_strip_all_tags( (string) $method->invoke( $table, $table->items[0] ) ) );
 	}
 

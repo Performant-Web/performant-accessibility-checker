@@ -42,7 +42,7 @@ class PageFixesTest extends WP_UnitTestCase {
 		remove_all_filters( 'wp_template_enhancement_output_buffer' );
 		remove_all_filters( 'perfa11y_page_fixes_available' );
 		// PageFixes keeps the slugs it was hooked with for the process; no test may leave one behind.
-		( new ReflectionProperty( PageFixes::class, 'slugs' ) )->setValue( null, array() );
+		perfa11y_accessible( new ReflectionProperty( PageFixes::class, 'slugs' ) )->setValue( null, array() );
 		delete_option( 'perfa11y_fixes' );
 		$GLOBALS['wp_locale']->text_direction = $this->direction;
 		parent::tear_down();
