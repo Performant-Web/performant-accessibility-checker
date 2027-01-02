@@ -83,7 +83,10 @@ class RegistryTest extends WP_UnitTestCase {
 		Registry::boot();
 		$this->assertFalse( has_filter( 'wp_template_enhancement_output_buffer' ) );
 		remove_all_filters( 'perfa11y_page_fixes_available' );
+		// Forced on: the real check needs WordPress 6.9, and the nightly also runs 6.8.
+		add_filter( 'perfa11y_page_fixes_available', '__return_true' );
 		Registry::boot();
+		remove_all_filters( 'perfa11y_page_fixes_available' );
 		$this->assertNotFalse( has_filter( 'wp_template_enhancement_output_buffer' ) );
 		remove_all_filters( 'wp_template_enhancement_output_buffer' );
 		delete_option( 'perfa11y_fixes' );
