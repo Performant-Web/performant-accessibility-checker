@@ -224,8 +224,7 @@ class CliTest extends WP_UnitTestCase {
 		$seen  = array();
 		$after = array( 0, '', '' );
 		do {
-			$raw = new \ReflectionMethod( Rows::class, 'batch' );
-			$raw->setAccessible( true );
+			$raw   = perfa11y_accessible( new \ReflectionMethod( Rows::class, 'batch' ) );
 			$batch = $raw->invoke( null, array(), $after[0], $after[1], $after[2], 1000 );
 			foreach ( $batch as $row ) {
 				$seen[] = $row['page_id'] . '|' . $row['rule'] . '|' . $row['kind'];

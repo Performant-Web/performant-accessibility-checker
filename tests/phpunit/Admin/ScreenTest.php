@@ -29,8 +29,7 @@ class ScreenTest extends WP_UnitTestCase {
 
 	public function tear_down(): void {
 		if ( null !== $this->saved_hook ) {
-			$property = new \ReflectionProperty( Screen::class, 'hook' );
-			$property->setAccessible( true );
+			$property = perfa11y_accessible( new \ReflectionProperty( Screen::class, 'hook' ) );
 			$property->setValue( null, $this->saved_hook );
 			$this->saved_hook = null;
 		}
@@ -52,8 +51,7 @@ class ScreenTest extends WP_UnitTestCase {
 	}
 
 	public function test_admin_scripts_are_enqueued_on_our_screen(): void {
-		$property = new \ReflectionProperty( Screen::class, 'hook' );
-		$property->setAccessible( true );
+		$property         = perfa11y_accessible( new \ReflectionProperty( Screen::class, 'hook' ) );
 		$this->saved_hook = (string) $property->getValue( null );
 		$property->setValue( null, 'tools_page_' . Screen::SLUG );
 		Screen::enqueue( 'tools_page_' . Screen::SLUG );
